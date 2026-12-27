@@ -1,0 +1,3054 @@
+name: Build Ali Sadeghi Trading Pro Pine Exact + Hide Main Chart
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate exact Pine-compatible Android project
+        run: |
+          mkdir -p .github/workflows
+          mkdir -p app/src/main/java/com/alisadeghi/tradingpro
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/values
+
+          printf "gradle/\nbuild/\napp/build/\nlocal.properties\n*.iml\n.idea/\n" > .gitignore
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  maven { url = uri("https://maven.aliyun.com/repository/public") }
+                  maven { url = uri("https://maven.aliyun.com/repository/google") }
+                  maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  maven { url = uri("https://maven.aliyun.com/repository/public") }
+                  maven { url = uri("https://maven.aliyun.com/repository/google") }
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "TradingPro"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          org.gradle.parallel=false
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.1.0" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.1.0" apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+          android {
+              namespace = "com.alisadeghi.tradingpro"
+              compileSdk = 35
+              defaultConfig {
+                  applicationId = "com.alisadeghi.tradingpro"
+                  minSdk = 24
+                  targetSdk = 35
+                  versionCode = 53
+                  versionName = "4.7.0-pine-exact-hide-main-chart"
+              }
+              buildFeatures { compose = true }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+                  isCoreLibraryDesugaringEnabled = true
+              }
+              kotlinOptions { jvmTarget = "17" }
+              packaging {
+                  resources {
+                      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+                  }
+              }
+          }
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+              implementation("androidx.activity:activity-compose:1.9.3")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.foundation:foundation")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+              implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+              implementation("androidx.core:core-ktx:1.15.0")
+              implementation("io.github.centrifugal:centrifuge-java:0.4.0") {
+                  exclude(group = "org.json", module = "json")
+              }
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+              debugImplementation("androidx.compose.ui:ui-tooling")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.VIBRATE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_launcher"
+                  android:roundIcon="@drawable/ic_launcher"
+                  android:label="Ali Sadeghi Trading Pro"
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:usesCleartextTraffic="false"
+                  android:supportsRtl="true"
+                  android:enableOnBackInvokedCallback="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <service
+                      android:name=".AlertService"
+                      android:exported="false"
+                      android:foregroundServiceType="dataSync"/>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:aapt="http://schemas.android.com/aapt"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:pathData="M26,0 h56 a26,26 0 0 1 26,26 v56 a26,26 0 0 1 -26,26 h-56 a26,26 0 0 1 -26,-26 v-56 a26,26 0 0 1 26,-26 z">
+                  <aapt:attr name="android:fillColor">
+                      <gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:type="linear">
+                          <item android:offset="0" android:color="#FF1B2A41"/>
+                          <item android:offset="0.55" android:color="#FF101826"/>
+                          <item android:offset="1" android:color="#FF0A0E14"/>
+                      </gradient>
+                  </aapt:attr>
+              </path>
+              <path android:strokeColor="#FF223147" android:strokeWidth="1" android:strokeAlpha="0.75"
+                  android:pathData="M0,36 L108,36 M0,56 L108,56 M0,76 L108,76"/>
+              <path android:fillColor="#FFFF5C5C" android:pathData="M19,66 h7 v13 h-7 z"/>
+              <path android:fillColor="#FF2EE59D" android:pathData="M33,56 h7 v18 h-7 z"/>
+              <path android:fillColor="#FF2EE59D" android:pathData="M47,49 h7 v20 h-7 z"/>
+              <path android:fillColor="#FFFF5C5C" android:pathData="M61,52 h7 v12 h-7 z"/>
+              <path android:fillColor="#FF2EE59D" android:pathData="M75,32 h7 v23 h-7 z"/>
+              <path android:strokeColor="#FF2EE59D" android:strokeWidth="3.2" android:strokeLineCap="round"
+                  android:strokeLineJoin="round" android:pathData="M20,84 L40,68 L54,72 L68,60 L86,33"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/colors.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#0A0E14</color>
+              <color name="aurora_bg">#0A0E14</color>
+              <color name="aurora_green">#2EE59D</color>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/Theme.kt
+          package com.alisadeghi.tradingpro
+
+          import androidx.compose.ui.graphics.Color
+
+          val Bg = Color(0xFF0A0E14)
+          val Panel = Color(0xFF131A24)
+          val Panel2 = Color(0xFF1C2534)
+          val Panel3 = Color(0xFF242F42)
+          val Green = Color(0xFF2EE59D)
+          val Red = Color(0xFFFF5C5C)
+          val Muted = Color(0xFF7C8AA0)
+          val White = Color(0xFFE8EEF7)
+          val Amber = Color(0xFFFFC857)
+          val Blue = Color(0xFF4C8DFF)
+          val Violet = Color(0xFFA78BFA)
+          val Cyan = Color(0xFF38BDF8)
+          val Orange = Color(0xFFFF9F43)
+          val GridColor = Color(0xFF223147)
+          val GreenDark = Color(0xFF062018)
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/Model.kt
+          package com.alisadeghi.tradingpro
+
+          import org.json.JSONObject
+          import java.util.Locale
+
+          data class MarketCandle(
+              val time: Long,
+              val open: Double,
+              val high: Double,
+              val low: Double,
+              val close: Double,
+              val volume: Double,
+              val isOpen: Boolean
+          )
+
+          data class SymbolInfo(
+              val name: String,
+              val description: String,
+              val type: String,
+              val exchange: String,
+              val digits: Int,
+              val active: Boolean
+          )
+
+          enum class AssetGroup(val fa: String) {
+              ALL("(همه)"), FOREX("(فارکس)"), CRYPTO("(کریپتو)"),
+              METALS("(طلا و فلز)"), INDEX("(شاخص)"), COMMODITY("(کالا)"),
+              STOCK("(سهام)"), OTHER("(سایر)")
+          }
+
+          enum class DataSource(val fa: String) {
+              BIQUOTE("Biquote"),
+              NOBITEX("نوبیتکس")
+          }
+
+          data class DivergenceEvent(val index: Int, val bullish: Boolean, val label: String)
+
+          data class VolumeProfileData(
+              val poc: Double, val vah: Double, val valLow: Double,
+              val buckets: List<Pair<Double, Double>>
+          )
+
+          data class BacktestResult(
+              val totalTrades: Int, val wins: Int, val losses: Int,
+              val winRatePct: Double, val profitFactor: Double, val netR: Double
+          )
+
+          data class RiskPlan(
+              val side: String, val entry: Double, val stopLoss: Double,
+              val tp1: Double, val tp2: Double, val tp3: Double,
+              val riskReward: Double, val positionUnits: Double, val positionNotional: Double
+          )
+
+          data class IndicatorSettings(
+              val utKey: Double = 1.0,
+              val utAtrPeriod: Int = 10,
+              val utAtrMult: Double = 2.0,
+              val emaFast: Int = 20,
+              val emaSlow: Int = 50,
+              val rsiPeriod: Int = 14,
+              val adxPeriod: Int = 14,
+              val bbPeriod: Int = 20,
+              val bbMult: Double = 2.0,
+              val vwapWindow: Int = 50,
+              val showEma20: Boolean = true,
+              val showEma50: Boolean = true,
+              val showVwap: Boolean = true,
+              val showUtStop: Boolean = true,
+              val showSignals: Boolean = true,
+              val showVolumeProfile: Boolean = true,
+              val showRegression: Boolean = true,
+              val showRiskLevels: Boolean = true,
+              val hideMainChart: Boolean = false,
+              val chartVisibleCount: Int = 60
+          ) {
+              fun toJson(): String = JSONObject().apply {
+                  put("utKey", utKey)
+                  put("utAtrPeriod", utAtrPeriod)
+                  put("utAtrMult", utAtrMult)
+                  put("emaFast", emaFast)
+                  put("emaSlow", emaSlow)
+                  put("rsiPeriod", rsiPeriod)
+                  put("adxPeriod", adxPeriod)
+                  put("bbPeriod", bbPeriod)
+                  put("bbMult", bbMult)
+                  put("vwapWindow", vwapWindow)
+                  put("showEma20", showEma20)
+                  put("showEma50", showEma50)
+                  put("showVwap", showVwap)
+                  put("showUtStop", showUtStop)
+                  put("showSignals", showSignals)
+                  put("showVolumeProfile", showVolumeProfile)
+                  put("showRegression", showRegression)
+                  put("showRiskLevels", showRiskLevels)
+                  put("hideMainChart", hideMainChart)
+                  put("chartVisibleCount", chartVisibleCount)
+              }.toString()
+
+              companion object {
+                  fun fromJson(raw: String?): IndicatorSettings {
+                      if (raw.isNullOrBlank()) return IndicatorSettings()
+                      return runCatching {
+                          val o = JSONObject(raw)
+                          IndicatorSettings(
+                              utKey = o.optDouble("utKey", 1.0),
+                              utAtrPeriod = o.optInt("utAtrPeriod", 10),
+                              utAtrMult = o.optDouble("utAtrMult", 2.0),
+                              emaFast = o.optInt("emaFast", 20),
+                              emaSlow = o.optInt("emaSlow", 50),
+                              rsiPeriod = o.optInt("rsiPeriod", 14),
+                              adxPeriod = o.optInt("adxPeriod", 14),
+                              bbPeriod = o.optInt("bbPeriod", 20),
+                              bbMult = o.optDouble("bbMult", 2.0),
+                              vwapWindow = o.optInt("vwapWindow", 50),
+                              showEma20 = o.optBoolean("showEma20", true),
+                              showEma50 = o.optBoolean("showEma50", true),
+                              showVwap = o.optBoolean("showVwap", true),
+                              showUtStop = o.optBoolean("showUtStop", true),
+                              showSignals = o.optBoolean("showSignals", true),
+                              showVolumeProfile = o.optBoolean("showVolumeProfile", true),
+                              showRegression = o.optBoolean("showRegression", true),
+                              showRiskLevels = o.optBoolean("showRiskLevels", true),
+                              hideMainChart = o.optBoolean("hideMainChart", false),
+                              chartVisibleCount = o.optInt("chartVisibleCount", 60)
+                          )
+                      }.getOrDefault(IndicatorSettings())
+                  }
+              }
+          }
+
+          object Formats {
+              fun price(v: Double, digits: Int): String =
+                  if (!v.isFinite()) "—" else String.format(Locale.US, "%.${digits}f", v)
+              fun num(v: Double, decimals: Int = 2): String =
+                  if (!v.isFinite()) "—" else String.format(Locale.US, "%.${decimals}f", v)
+              fun pct(v: Double): String =
+                  if (!v.isFinite()) "—" else String.format(Locale.US, "%.2f%%", v)
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/Prefs.kt
+          package com.alisadeghi.tradingpro
+
+          import android.content.Context
+          import android.content.SharedPreferences
+
+          object Prefs {
+              private lateinit var sp: SharedPreferences
+
+              fun init(c: Context) {
+                  if (!::sp.isInitialized) {
+                      sp = c.getSharedPreferences("tradingpro", Context.MODE_PRIVATE)
+                  }
+              }
+
+              var alertsEnabled: Boolean
+                  get() = sp.getBoolean("alerts", true)
+                  set(v) = sp.edit().putBoolean("alerts", v).apply()
+
+              var vibrateOnSignal: Boolean
+                  get() = sp.getBoolean("vibrate_sig", true)
+                  set(v) = sp.edit().putBoolean("vibrate_sig", v).apply()
+
+              var serviceEnabled: Boolean
+                  get() = sp.getBoolean("service", false)
+                  set(v) = sp.edit().putBoolean("service", v).apply()
+
+              var pollSeconds: Int
+                  get() = sp.getInt("poll", 60)
+                  set(v) = sp.edit().putInt("poll", v.coerceIn(20, 600)).apply()
+
+              var minConfidence: Int
+                  get() = sp.getInt("min_conf", 60)
+                  set(v) = sp.edit().putInt("min_conf", v.coerceIn(0, 100)).apply()
+
+              var rawSignals: String
+                  get() = sp.getString("signals_v2", "") ?: ""
+                  set(v) = sp.edit().putString("signals_v2", v).apply()
+
+              var unreadSignals: Int
+                  get() = sp.getInt("unread_signals", 0)
+                  set(v) = sp.edit().putInt("unread_signals", v.coerceAtLeast(0)).apply()
+
+              var telegramToken: String
+                  get() = sp.getString("tg_token", "") ?: ""
+                  set(v) = sp.edit().putString("tg_token", v.trim()).apply()
+
+              var telegramChat: String
+                  get() = sp.getString("tg_chat", "") ?: ""
+                  set(v) = sp.edit().putString("tg_chat", v.trim()).apply()
+
+              var lastSymbol: String
+                  get() = sp.getString("last_sym", "XAUUSD") ?: "XAUUSD"
+                  set(v) = sp.edit().putString("last_sym", v).apply()
+
+              var lastTf: String
+                  get() = sp.getString("last_tf", "5m") ?: "5m"
+                  set(v) = sp.edit().putString("last_tf", v).apply()
+
+              var accountBalance: Double
+                  get() = sp.getFloat("acc_bal", 1000f).toDouble()
+                  set(v) = sp.edit().putFloat("acc_bal", v.toFloat()).apply()
+
+              var riskPercent: Double
+                  get() = sp.getFloat("risk_pct", 1f).toDouble()
+                  set(v) = sp.edit().putFloat("risk_pct", v.toFloat()).apply()
+
+              var scanTimeframe: String
+                  get() = sp.getString("scan_tf", "15m") ?: "15m"
+                  set(v) = sp.edit().putString("scan_tf", v).apply()
+
+              var autoGroupScan: Boolean
+                  get() = sp.getBoolean("auto_group_scan", false)
+                  set(v) = sp.edit().putBoolean("auto_group_scan", v).apply()
+
+              var autoGroupScanType: String
+                  get() = sp.getString("auto_group_scan_type", "NONE") ?: "NONE"
+                  set(v) = sp.edit().putString("auto_group_scan_type", v).apply()
+
+              var dataSource: DataSource
+                  get() = runCatching {
+                      DataSource.valueOf(sp.getString("data_source", "BIQUOTE") ?: "BIQUOTE")
+                  }.getOrDefault(DataSource.BIQUOTE)
+                  set(v) = sp.edit().putString("data_source", v.name).apply()
+
+              var nobitexApiKey: String
+                  get() = sp.getString("nbx_api_key", "") ?: ""
+                  set(v) = sp.edit().putString("nbx_api_key", v.trim()).apply()
+
+              var nobitexPrivateKey: String
+                  get() = sp.getString("nbx_private_key", "") ?: ""
+                  set(v) = sp.edit().putString("nbx_private_key", v.trim()).apply()
+
+              var nobitexDefaultQuote: String
+                  get() = sp.getString("nbx_quote", "IRT") ?: "IRT"
+                  set(v) = sp.edit().putString("nbx_quote", v.uppercase()).apply()
+
+              // دقیقاً مطابق Prefs اصلی PDF با ind_ver = 10
+              var indicator: IndicatorSettings
+                  get() {
+                      val ver = sp.getInt("ind_ver", 1)
+                      if (ver < 10) {
+                          val def = IndicatorSettings()
+                          sp.edit().putString("ind_settings", def.toJson()).putInt("ind_ver", 10).apply()
+                          return def
+                      }
+                      return IndicatorSettings.fromJson(sp.getString("ind_settings", null))
+                  }
+                  set(v) = sp.edit().putString("ind_settings", v.toJson()).putInt("ind_ver", 10).apply()
+
+              var watchlist: Set<String>
+                  get() = sp.getStringSet("watch", null)?.toSet()
+                      ?: setOf("XAUUSD", "EURUSD", "GBPUSD", "BTCUSD", "ETHUSD")
+                  set(v) = sp.edit().putStringSet("watch", v).apply()
+
+              fun addWatch(name: String) { watchlist = watchlist + name }
+              fun removeWatch(name: String) { watchlist = watchlist - name }
+              fun isWatched(name: String): Boolean = watchlist.contains(name)
+
+              var alertTimeframes: Set<String>
+                  get() = sp.getStringSet("alert_tfs", null)?.toSet() ?: setOf("1m", "5m")
+                  set(v) = sp.edit().putStringSet("alert_tfs", v).apply()
+
+              private var disabledSymbolAlerts: Set<String>
+                  get() = sp.getStringSet("disabled_alerts", null)?.toSet() ?: emptySet()
+                  set(v) = sp.edit().putStringSet("disabled_alerts", v).apply()
+
+              fun isSymbolAlertEnabled(name: String): Boolean = !disabledSymbolAlerts.contains(name)
+
+              fun setSymbolAlertEnabled(name: String, enabled: Boolean) {
+                  disabledSymbolAlerts = if (enabled) disabledSymbolAlerts - name else disabledSymbolAlerts + name
+              }
+
+              fun symbolTimeframes(name: String): Set<String> {
+                  val raw = sp.getString("sym_tf_$name", null)
+                  if (raw.isNullOrBlank()) return alertTimeframes
+                  return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet().ifEmpty { alertTimeframes }
+              }
+
+              fun setSymbolTimeframes(name: String, tfs: Set<String>) {
+                  if (tfs.isEmpty()) sp.edit().remove("sym_tf_$name").apply()
+                  else sp.edit().putString("sym_tf_$name", tfs.joinToString(",")).apply()
+              }
+
+              private fun seenKeys(): MutableSet<String> =
+                  (sp.getStringSet("seen", null) ?: emptySet()).toMutableSet()
+
+              fun claim(key: String): Boolean {
+                  val s = seenKeys()
+                  if (!s.add(key)) return false
+                  if (s.size > 2000) {
+                      val overflow = s.size - 1000
+                      s.removeAll(s.take(overflow).toSet())
+                  }
+                  sp.edit().putStringSet("seen", s).apply()
+                  return true
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/SignalNotifications.kt
+          package com.alisadeghi.tradingpro
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.content.Context
+          import android.os.Build
+          import android.os.VibrationEffect
+          import android.os.Vibrator
+          import androidx.core.app.NotificationCompat
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.net.URLEncoder
+
+          object SignalNotifications {
+              private const val CH_ID = "signals"
+
+              fun ensureChannels(context: Context) {
+                  val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      val ch = NotificationChannel(
+                          CH_ID, "سیگنال‌های معاملاتی", NotificationManager.IMPORTANCE_HIGH
+                      ).apply {
+                          description = "هشدار Buy/Sell اندیکاتور"
+                          enableVibration(true)
+                          setSound(
+                              android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                              android.media.AudioAttributes.Builder()
+                                  .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                                  .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                  .build()
+                          )
+                      }
+                      manager.createNotificationChannel(ch)
+                  }
+              }
+
+              fun vibrate(context: Context) {
+                  if (!Prefs.vibrateOnSignal) return
+                  val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+                  runCatching {
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          v.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
+                      } else {
+                          @Suppress("DEPRECATION")
+                          v.vibrate(120)
+                      }
+                  }
+              }
+
+              fun notifySignal(
+                  context: Context, symbol: String, timeframe: String,
+                  side: String, price: Double, digits: Int,
+                  confidence: Int = -1, grade: String = ""
+              ) {
+                  ensureChannels(context)
+                  vibrate(context)
+                  val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  val title = if (side == "BUY") "سیگنال خرید ▲ $symbol" else "سیگنال فروش ▼ $symbol"
+                  val confTxt = if (confidence in 0..100) " | اطمینان ${confidence}% (${grade})" else ""
+                  val text = "$timeframe | قیمت: ${Formats.price(price, digits)}$confTxt"
+                  val builder = if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationCompat.Builder(context, CH_ID)
+                  } else {
+                      NotificationCompat.Builder(context, "legacy")
+                  }
+                  val notification: Notification = builder
+                      .setSmallIcon(android.R.drawable.ic_dialog_info)
+                      .setContentTitle(title)
+                      .setContentText(text)
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .build()
+                  manager.notify((symbol + timeframe + side).hashCode(), notification)
+              }
+
+              fun sendTelegram(token: String, chatId: String, text: String): Boolean {
+                  if (token.isBlank() || chatId.isBlank()) return false
+                  return runCatching {
+                      val u = URL(
+                          "https://api.telegram.org/bot$token/sendMessage?chat_id=" +
+                              URLEncoder.encode(chatId, "UTF-8") +
+                              "&text=" + URLEncoder.encode(text, "UTF-8")
+                      )
+                      val conn = u.openConnection() as HttpURLConnection
+                      conn.connectTimeout = 8000
+                      conn.readTimeout = 8000
+                      val code = conn.responseCode
+                      conn.disconnect()
+                      code in 200..299
+                  }.getOrElse { false }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/BiquoteRepository.kt
+          package com.alisadeghi.tradingpro
+
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.delay
+          import kotlinx.coroutines.withContext
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          object BiquoteRepository {
+              private const val BASE = "https://biquote.io/api"
+
+              private fun getOnce(path: String): String {
+                  val conn = URL(BASE + path).openConnection() as HttpURLConnection
+                  conn.connectTimeout = 9000
+                  conn.readTimeout = 12000
+                  conn.setRequestProperty("Accept", "application/json")
+                  conn.setRequestProperty("User-Agent", "TradingPro/4.7.0")
+                  try {
+                      val code = conn.responseCode
+                      val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                      val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                      if (code !in 200..299) throw RuntimeException("HTTP $code: $text")
+                      return text
+                  } finally {
+                      runCatching { conn.disconnect() }
+                  }
+              }
+
+              private suspend fun getWithRetry(path: String, attempts: Int = 3): String =
+                  withContext(Dispatchers.IO) {
+                      var lastErr: Exception? = null
+                      repeat(attempts) { idx ->
+                          try {
+                              return@withContext getOnce(path)
+                          } catch (e: Exception) {
+                              lastErr = e
+                              if (idx < attempts - 1) delay(350L * (idx + 1))
+                          }
+                      }
+                      throw lastErr ?: RuntimeException("Network failed")
+                  }
+
+              data class Quote(val symbol: String, val bid: Double, val ask: Double, val ts: Long)
+
+              suspend fun quote(symbol: String): Quote {
+                  val o = JSONObject(getWithRetry("/$symbol?allowStale=false"))
+                  return Quote(
+                      symbol = o.getString("symbol"),
+                      bid = o.optDouble("bid", Double.NaN),
+                      ask = o.optDouble("ask", Double.NaN),
+                      ts = runCatching {
+                          java.time.Instant.parse(o.getString("timestamp")).toEpochMilli()
+                      }.getOrDefault(System.currentTimeMillis())
+                  )
+              }
+
+              suspend fun ohlc(symbol: String, interval: String, limit: Int = 500): List<MarketCandle> {
+                  val arr = JSONObject(getWithRetry("/$symbol/ohlc?interval=$interval&limit=$limit"))
+                      .getJSONArray("bars")
+                  val out = mutableListOf<MarketCandle>()
+                  for (i in 0 until arr.length()) {
+                      val b = arr.getJSONObject(i)
+                      out.add(
+                          MarketCandle(
+                              time = java.time.Instant.parse(b.getString("openTime")).toEpochMilli(),
+                              open = b.getDouble("open"),
+                              high = b.getDouble("high"),
+                              low = b.getDouble("low"),
+                              close = b.getDouble("close"),
+                              volume = b.optDouble("volume", 0.0),
+                              isOpen = b.optBoolean("isOpen", i == arr.length() - 1)
+                          )
+                      )
+                  }
+                  return out.sortedBy { it.time }
+              }
+
+              suspend fun symbols(): List<SymbolInfo> {
+                  val arr = JSONArray(getWithRetry("/symbols"))
+                  val out = mutableListOf<SymbolInfo>()
+                  for (i in 0 until arr.length()) {
+                      val o = arr.getJSONObject(i)
+                      if (!o.optBoolean("isActive", true) || !o.optBoolean("hasData", true)) continue
+                      out.add(
+                          SymbolInfo(
+                              name = o.getString("name"),
+                              description = o.optString("description", o.getString("name")),
+                              type = o.optString("type", "Other"),
+                              exchange = o.optString("exchange", ""),
+                              digits = digitsFor(o.optString("type"), o.getString("name")),
+                              active = true
+                          )
+                      )
+                  }
+                  return out.distinctBy { it.name }.sortedBy { it.name }
+              }
+
+              fun digitsFor(type: String, name: String): Int = when {
+                  type.equals("Crypto", true) && (name.endsWith("USDT") || name.endsWith("USD")) -> 2
+                  type.equals("Crypto", true) -> 6
+                  type.equals("Forex", true) && name.endsWith("JPY") -> 3
+                  type.equals("Forex", true) -> 5
+                  else -> 2
+              }
+
+              fun groupOf(s: SymbolInfo): AssetGroup = when {
+                  s.type.equals("Forex", true) -> AssetGroup.FOREX
+                  s.type.equals("Crypto", true) -> AssetGroup.CRYPTO
+                  s.type.contains("metal", true) || s.name.startsWith("XAU") || s.name.startsWith("XAG") -> AssetGroup.METALS
+                  s.type.equals("Index", true) -> AssetGroup.INDEX
+                  s.type.equals("Commodity", true) -> AssetGroup.COMMODITY
+                  s.type.equals("Stock", true) -> AssetGroup.STOCK
+                  else -> AssetGroup.OTHER
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/NobitexAuth.kt
+          package com.alisadeghi.tradingpro
+
+          import android.util.Base64
+          import java.security.KeyFactory
+          import java.security.Signature
+          import java.security.spec.PKCS8EncodedKeySpec
+
+          object NobitexAuth {
+              fun sign(
+                  privateKeyBase64: String,
+                  method: String,
+                  fullPath: String,
+                  rawBody: String,
+                  timestamp: Long
+              ): String {
+                  val message = "$timestamp$method$fullPath$rawBody".toByteArray(Charsets.UTF_8)
+                  val keySpec = PKCS8EncodedKeySpec(decodePrivateKey(privateKeyBase64))
+                  val privateKey = KeyFactory.getInstance("Ed25519").generatePrivate(keySpec)
+                  val signer = Signature.getInstance("Ed25519")
+                  signer.initSign(privateKey)
+                  signer.update(message)
+                  val sig = signer.sign()
+                  return Base64.encodeToString(
+                      sig,
+                      Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+                  )
+              }
+
+              private fun decodePrivateKey(input: String): ByteArray {
+                  val t = input.trim()
+                  return if (t.matches(Regex("[0-9a-fA-F]+")) && t.length % 2 == 0) {
+                      ByteArray(t.length / 2) { i ->
+                          ((t[i * 2].digitToInt(16) shl 4) or t[i * 2 + 1].digitToInt(16)).toByte()
+                      }
+                  } else {
+                      Base64.decode(t, Base64.DEFAULT)
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/NobitexRepository.kt
+          package com.alisadeghi.tradingpro
+
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          object NobitexRepository {
+              private const val BASE = "https://apiv2.nobitex.ir"
+
+              private suspend fun getPublic(path: String): String = withContext(Dispatchers.IO) {
+                  val conn = URL(BASE + path).openConnection() as HttpURLConnection
+                  conn.connectTimeout = 10000
+                  conn.readTimeout = 15000
+                  conn.setRequestProperty("Accept", "application/json")
+                  conn.setRequestProperty("User-Agent", "TradingPro/4.7.0-nobitex")
+                  try {
+                      val code = conn.responseCode
+                      val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                      val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                      if (code !in 200..299) throw RuntimeException("Nobitex HTTP $code: $text")
+                      text
+                  } finally {
+                      runCatching { conn.disconnect() }
+                  }
+              }
+
+              fun toNobitexResolution(tf: String): String = when (tf.lowercase()) {
+                  "1m" -> "1"; "5m" -> "5"; "15m" -> "15"; "30m" -> "30"
+                  "1h" -> "60"; "2h" -> "120"; "4h" -> "240"
+                  "6h" -> "360"; "12h" -> "720"
+                  "1d" -> "D"; "2d" -> "2D"; "3d" -> "3D"
+                  else -> "5"
+              }
+
+              suspend fun ohlc(symbol: String, tf: String, countback: Int = 500): List<MarketCandle> {
+                  val resolution = toNobitexResolution(tf)
+                  val primarySymbol = symbol.uppercase().trim()
+                  val candidates = mutableListOf(primarySymbol)
+                  if (primarySymbol.endsWith("IRT")) {
+                      candidates.add(primarySymbol.removeSuffix("IRT") + "RLS")
+                  } else if (primarySymbol.endsWith("RLS")) {
+                      candidates.add(primarySymbol.removeSuffix("RLS") + "IRT")
+                  }
+
+                  for (sym in candidates) {
+                      val path = "/market/udf/history?symbol=$sym&resolution=$resolution&countback=${countback.coerceAtMost(500)}"
+                      val candles = runCatching { parseUdfResponse(path) }.getOrDefault(emptyList())
+                      if (candles.isNotEmpty()) return candles
+                  }
+
+                  val now = System.currentTimeMillis() / 1000
+                  val from = now - 30L * 24 * 3600
+                  for (sym in candidates) {
+                      val path = "/market/udf/history?symbol=$sym&resolution=$resolution&from=$from&to=$now"
+                      val candles = runCatching { parseUdfResponse(path) }.getOrDefault(emptyList())
+                      if (candles.isNotEmpty()) return candles
+                  }
+
+                  val stats = runCatching { marketStats(primarySymbol) }.getOrNull()
+                  if (stats != null) {
+                      val last = stats.optDouble("latest", Double.NaN)
+                      if (last.isFinite() && last > 0.0) {
+                          return listOf(
+                              MarketCandle(
+                                  time = System.currentTimeMillis(),
+                                  open = last, high = last, low = last, close = last,
+                                  volume = stats.optDouble("volume", 0.0),
+                                  isOpen = true
+                              )
+                          )
+                      }
+                  }
+
+                  throw RuntimeException("داده تاریخی برای نماد $primarySymbol موجود نیست. لطفاً از تب «نمادها» نماد دیگری انتخاب کنید.")
+              }
+
+              private suspend fun parseUdfResponse(path: String): List<MarketCandle> {
+                  val o = JSONObject(getPublic(path))
+                  if (o.optString("s") != "ok") return emptyList()
+                  val t = o.optJSONArray("t") ?: return emptyList()
+                  val op = o.optJSONArray("o") ?: return emptyList()
+                  val h = o.optJSONArray("h") ?: return emptyList()
+                  val l = o.optJSONArray("l") ?: return emptyList()
+                  val c = o.optJSONArray("c") ?: return emptyList()
+                  val v = o.optJSONArray("v") ?: return emptyList()
+                  return (0 until t.length()).map { i ->
+                      MarketCandle(
+                          time = t.getLong(i) * 1000L,
+                          open = op.getDouble(i),
+                          high = h.getDouble(i),
+                          low = l.getDouble(i),
+                          close = c.getDouble(i),
+                          volume = v.optDouble(i, 0.0),
+                          isOpen = i == t.length() - 1
+                      )
+                  }.sortedBy { it.time }
+              }
+
+              suspend fun marketStats(symbol: String): JSONObject {
+                  val s = symbol.uppercase().trim()
+                  val dst = when {
+                      s.endsWith("USDT") -> "usdt"
+                      s.endsWith("USDC") -> "usdc"
+                      s.endsWith("IRT") -> "irt"
+                      s.endsWith("RLS") -> "rls"
+                      else -> s.takeLast(3).lowercase()
+                  }
+                  val src = s.dropLast(dst.length).lowercase()
+                  val raw = JSONObject(getPublic("/market/stats?srcCurrency=$src&dstCurrency=$dst"))
+                  val statsRoot = raw.optJSONObject("stats")
+                  val stats = statsRoot?.optJSONObject("$src-$dst")
+                      ?: statsRoot?.optJSONObject("$src-irt")
+                      ?: statsRoot?.optJSONObject("$src-rls")
+                      ?: return raw
+                  val out = JSONObject()
+                  val needsTomanConversion = dst == "irt" || dst == "rls"
+                  for (key in stats.keys()) {
+                      val value = stats.opt(key)
+                      if (value is Number) {
+                          out.put(key, if (needsTomanConversion) value.toDouble() / 10.0 else value.toDouble())
+                      } else {
+                          out.put(key, value)
+                      }
+                  }
+                  return out
+              }
+
+              suspend fun orderBook(symbol: String): JSONObject {
+                  val raw = JSONObject(getPublic("/v3/orderbook/${symbol.uppercase()}"))
+                  val out = JSONObject()
+                  for (side in listOf("bids", "asks")) {
+                      val arr = raw.optJSONArray(side) ?: continue
+                      val converted = JSONArray()
+                      for (i in 0 until arr.length()) {
+                          val row = arr.getJSONArray(i)
+                          converted.put(JSONArray().put(row.getDouble(0) / 10.0).put(row.getDouble(1)))
+                      }
+                      out.put(side, converted)
+                  }
+                  out.put("lastUpdate", raw.optLong("lastUpdate", 0L))
+                  return out
+              }
+
+              suspend fun symbols(): List<SymbolInfo> {
+                  val raw = JSONObject(getPublic("/market/stats"))
+                  val stats = raw.optJSONObject("stats") ?: return emptyList()
+                  val out = mutableListOf<SymbolInfo>()
+                  val seen = mutableSetOf<String>()
+                  for (key in stats.keys()) {
+                      val parts = key.split("-")
+                      if (parts.size != 2) continue
+                      val src = parts[0].uppercase()
+                      val rawDst = parts[1].uppercase()
+                      val dst = when (rawDst) {
+                          "RLS", "IRT" -> "IRT"
+                          else -> rawDst
+                      }
+                      val name = "$src$dst"
+                      if (!seen.add(name)) continue
+                      out.add(
+                          SymbolInfo(
+                              name = name,
+                              description = "نوبیتکس $src/$dst",
+                              type = if (dst == "IRT" || dst == "USDT" || dst == "USDC" || src in CRYPTO_BASES) "Crypto" else "Other",
+                              exchange = "NOBITEX",
+                              digits = when (dst) {
+                                  "IRT" -> 0
+                                  "USDT", "USDC" -> 2
+                                  else -> 6
+                              },
+                              active = true
+                          )
+                      )
+                  }
+                  return out.sortedBy { it.name }
+              }
+
+              private val CRYPTO_BASES = setOf(
+                  "BTC", "ETH", "USDT", "XRP", "BCH", "LTC", "DOGE", "BNB",
+                  "ADA", "TRX", "ETC", "LINK", "UNI", "XLM", "DOT", "SOL",
+                  "SHIB", "AVAX", "FTM", "ATOM", "MATIC", "NEAR", "APE", "WBTC",
+                  "MANA", "SAND", "GMT", "CHZ", "APT", "ARB", "OP", "FIL",
+                  "1INCH", "FLOW", "LRC", "STORJ", "CRV", "GLM", "BAL", "SUSHI", "YFI",
+                  "TON", "PEPE", "SUI", "SEI", "INJ", "RNDR", "IMX", "LDO", "AAVE"
+              )
+
+              fun toNobitexSymbol(symbol: String, quote: String = "IRT"): String {
+                  val s = symbol.uppercase().trim()
+                  if (s.endsWith("IRT") || s.endsWith("RLS") || s.endsWith("USDT") || s.endsWith("USDC")) return s
+                  val base = s.removeSuffix("USD").removeSuffix("USDT").removeSuffix("IRT").removeSuffix("RLS")
+                  return if (base in CRYPTO_BASES) "$base${quote.uppercase()}" else s
+              }
+
+              private suspend fun signedRequest(
+                  method: String, path: String, body: JSONObject? = null
+              ): String = withContext(Dispatchers.IO) {
+                  val privateKey = Prefs.nobitexPrivateKey
+                  val apiKey = Prefs.nobitexApiKey
+                  require(privateKey.isNotBlank() && apiKey.isNotBlank()) {
+                      "API Key / Private Key نوبیتکس تنظیم نشده است"
+                  }
+                  val rawBody = body?.toString() ?: ""
+                  val timestamp = System.currentTimeMillis() / 1000
+                  val signature = NobitexAuth.sign(privateKey, method, path, rawBody, timestamp)
+
+                  val conn = URL(BASE + path).openConnection() as HttpURLConnection
+                  conn.requestMethod = method
+                  conn.connectTimeout = 10000
+                  conn.readTimeout = 15000
+                  conn.doOutput = body != null
+                  conn.setRequestProperty("Accept", "application/json")
+                  conn.setRequestProperty("User-Agent", "TradingPro/4.7.0-nobitex")
+                  conn.setRequestProperty("Nobitex-Key", apiKey)
+                  conn.setRequestProperty("Nobitex-Signature", signature)
+                  conn.setRequestProperty("Nobitex-Timestamp", timestamp.toString())
+                  if (body != null) conn.setRequestProperty("Content-Type", "application/json")
+
+                  try {
+                      if (body != null) {
+                          conn.outputStream.use { it.write(rawBody.toByteArray(Charsets.UTF_8)) }
+                      }
+                      val code = conn.responseCode
+                      val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                      val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                      if (code !in 200..299) throw RuntimeException("Nobitex signed HTTP $code: $text")
+                      text
+                  } finally {
+                      runCatching { conn.disconnect() }
+                  }
+              }
+
+              suspend fun wallets(): JSONObject =
+                  JSONObject(signedRequest("GET", "/users/wallets/list"))
+
+              suspend fun openOrders(market: String? = null): JSONObject {
+                  val path = if (market != null) "/market/orders/list?market=$market"
+                  else "/market/orders/list"
+                  return JSONObject(signedRequest("GET", path))
+              }
+
+              suspend fun placeLimitOrder(
+                  type: String, srcCurrency: String, dstCurrency: String,
+                  amount: String, price: String, clientOrderId: String
+              ): JSONObject {
+                  val body = JSONObject().apply {
+                      put("type", type)
+                      put("srcCurrency", srcCurrency)
+                      put("dstCurrency", dstCurrency)
+                      put("amount", amount)
+                      put("price", price)
+                      put("clientOrderId", clientOrderId)
+                      put("execution", "Limit")
+                      put("tradeType", "Spot")
+                  }
+                  return JSONObject(signedRequest("POST", "/market/orders/add", body))
+              }
+
+              suspend fun cancelOrder(orderId: String): JSONObject {
+                  val body = JSONObject().apply { put("order", orderId) }
+                  return JSONObject(signedRequest("POST", "/market/orders/update-status", body))
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/NobitexWebSocket.kt
+          package com.alisadeghi.tradingpro
+
+          import io.github.centrifugal.centrifuge.Client
+          import io.github.centrifugal.centrifuge.EventListener
+          import io.github.centrifugal.centrifuge.Options
+          import io.github.centrifugal.centrifuge.PublicationEvent
+          import io.github.centrifugal.centrifuge.Subscription
+          import io.github.centrifugal.centrifuge.SubscriptionEventListener
+          import org.json.JSONObject
+
+          class NobitexWebSocket(
+              private val onCandle: (MarketCandle) -> Unit
+          ) {
+              private var client: Client? = null
+              private var subscription: Subscription? = null
+
+              fun connect(symbol: String, resolution: String) {
+                  disconnect()
+                  runCatching {
+                      val c = Client(
+                          "wss://ws.nobitex.ir/connection/websocket",
+                          Options(),
+                          object : EventListener() {}
+                      )
+                      client = c
+                      val channel = "public:candle-${symbol.uppercase()}-$resolution"
+                      val listener = object : SubscriptionEventListener() {
+                          override fun onPublication(sub: Subscription, event: PublicationEvent) {
+                              runCatching {
+                                  val o = JSONObject(String(event.data, Charsets.UTF_8))
+                                  val candle = MarketCandle(
+                                      time = o.getLong("t") * 1000L,
+                                      open = o.getDouble("o"),
+                                      high = o.getDouble("h"),
+                                      low = o.getDouble("l"),
+                                      close = o.getDouble("c"),
+                                      volume = o.optDouble("v", 0.0),
+                                      isOpen = true
+                                  )
+                                  onCandle(candle)
+                              }
+                          }
+                      }
+                      val sub = c.newSubscription(channel, listener)
+                      sub.subscribe()
+                      c.connect()
+                      subscription = sub
+                  }
+              }
+
+              fun disconnect() {
+                  runCatching { subscription?.unsubscribe() }
+                  runCatching { client?.disconnect() }
+                  subscription = null
+                  client = null
+              }
+
+              companion object {
+                  fun toResolution(tf: String): String = when (tf.lowercase()) {
+                      "1m" -> "1"; "5m" -> "5"; "15m" -> "15"; "30m" -> "30"
+                      "1h" -> "60"; "2h" -> "120"; "4h" -> "240"
+                      "6h" -> "360"; "12h" -> "720"
+                      "1d" -> "D"; "2d" -> "2D"; "3d" -> "3D"
+                      else -> "15"
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/MarketRepository.kt
+          package com.alisadeghi.tradingpro
+
+          object MarketRepository {
+
+              suspend fun ohlc(symbol: String, tf: String, limit: Int = 500): List<MarketCandle> {
+                  return when (Prefs.dataSource) {
+                      DataSource.NOBITEX -> {
+                          val nbxSymbol = NobitexRepository.toNobitexSymbol(symbol, Prefs.nobitexDefaultQuote)
+                          try {
+                              NobitexRepository.ohlc(nbxSymbol, tf, limit)
+                          } catch (e: Exception) {
+                              val msg = e.message ?: ""
+                              if (msg.contains("InvalidSymbol", true)) {
+                                  throw RuntimeException("نماد $symbol در نوبیتکس وجود ندارد. از تب «نمادها» یک نماد معتبر انتخاب کنید.")
+                              }
+                              throw e
+                          }
+                      }
+                      DataSource.BIQUOTE -> BiquoteRepository.ohlc(symbol, tf, limit)
+                  }
+              }
+
+              suspend fun quote(symbol: String): BiquoteRepository.Quote? {
+                  return when (Prefs.dataSource) {
+                      DataSource.NOBITEX -> {
+                          val nbxSymbol = NobitexRepository.toNobitexSymbol(symbol, Prefs.nobitexDefaultQuote)
+                          val stats = runCatching { NobitexRepository.marketStats(nbxSymbol) }.getOrNull()
+                              ?: return null
+                          val last = stats.optDouble("latest", Double.NaN)
+                          if (!last.isFinite()) return null
+                          BiquoteRepository.Quote(symbol, last, last, System.currentTimeMillis())
+                      }
+                      DataSource.BIQUOTE -> runCatching { BiquoteRepository.quote(symbol) }.getOrNull()
+                  }
+              }
+
+              suspend fun symbols(): List<SymbolInfo> {
+                  return when (Prefs.dataSource) {
+                      DataSource.NOBITEX -> NobitexRepository.symbols()
+                      DataSource.BIQUOTE -> BiquoteRepository.symbols()
+                  }
+              }
+
+              fun subscribeCandles(
+                  symbol: String, tf: String, onCandle: (MarketCandle) -> Unit
+              ): NobitexWebSocket? {
+                  if (Prefs.dataSource != DataSource.NOBITEX) return null
+                  val nbxSymbol = NobitexRepository.toNobitexSymbol(symbol, Prefs.nobitexDefaultQuote)
+                  val resolution = NobitexWebSocket.toResolution(tf)
+                  val ws = NobitexWebSocket(onCandle)
+                  ws.connect(nbxSymbol, resolution)
+                  return ws
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/SymbolRepository.kt
+          package com.alisadeghi.tradingpro
+
+          import android.content.Context
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+
+          object SymbolRepository {
+              @Volatile
+              private var cache: List<SymbolInfo>? = null
+              @Volatile
+              private var cacheSource: DataSource? = null
+
+              suspend fun getAll(context: Context): List<SymbolInfo> = withContext(Dispatchers.IO) {
+                  if (cache != null && cacheSource == Prefs.dataSource) {
+                      return@withContext cache!!
+                  }
+                  val list = runCatching { MarketRepository.symbols() }.getOrDefault(emptyList())
+                  if (list.isNotEmpty()) {
+                      cache = list
+                      cacheSource = Prefs.dataSource
+                  }
+                  list
+              }
+
+              fun cached(): List<SymbolInfo> = cache ?: emptyList()
+              fun invalidate() {
+                  cache = null
+                  cacheSource = null
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/ConfidenceEngine.kt
+          package com.alisadeghi.tradingpro
+
+          import kotlin.math.min
+          import kotlin.math.roundToInt
+
+          data class ConfidenceFactor(
+              val name: String, val passed: Boolean,
+              val score: Int, val maxScore: Int, val detail: String
+          )
+
+          data class ConfidenceResult(
+              val percent: Int, val grade: String, val factors: List<ConfidenceFactor>
+          )
+
+          object ConfidenceEngine {
+              val OPTIONS = listOf(10, 20, 40, 50, 60, 70, 90, 100)
+              const val DEFAULT = 60
+
+              fun gradeOf(percent: Int): String = when {
+                  percent >= 85 -> "A+"
+                  percent >= 75 -> "A"
+                  percent >= 60 -> "B"
+                  else -> "C"
+              }
+
+              fun evaluate(
+                  res: IndicatorResult, side: String, tf: String,
+                  trendMap: Map<String, String>, ownTrend: String
+              ): ConfidenceResult {
+                  val isBuy = side == "BUY"
+                  val factors = mutableListOf<ConfidenceFactor>()
+                  var total = 0
+                  var maxTotal = 0
+
+                  fun add(name: String, score: Int, max: Int, detail: String) {
+                      val s = score.coerceIn(0, max)
+                      factors.add(ConfidenceFactor(name, s > 0, s, max, detail))
+                      total += s
+                      maxTotal += max
+                  }
+
+                  val posOk = (isBuy && res.position == 1) || (!isBuy && res.position == -1)
+                  add("وضعیت پوزیشن", if (posOk) 15 else 0, 15,
+                      when (res.position) {
+                          1 -> "LONG"
+                          -1 -> "SHORT"
+                          else -> "FLAT"
+                      })
+
+                  val utOk = (isBuy && res.utPosition == 1) || (!isBuy && res.utPosition == -1)
+                  add("UT Bot", if (utOk) 15 else 0, 15,
+                      "UT ${if (res.utPosition == 1) "LONG" else if (res.utPosition == -1) "SHORT" else "FLAT"} · Stop ${Formats.price(res.utStop, 4)}")
+
+                  val wanted = if (isBuy) "BULL" else "BEAR"
+                  val tfs = listOf("1m", "5m", "15m", "30m", "1h", "4h", "1d")
+                  val map = trendMap.toMutableMap()
+                  if (!map.containsKey(tf)) map[tf] = ownTrend
+                  val known = tfs.mapNotNull { map[it] }
+                  val aligned = known.count { it == wanted }
+                  val denom = maxOf(known.size, 1)
+                  val trendScore = (20.0 * aligned / denom).roundToInt()
+                  add("هم‌جهتی روند تایم‌فریم‌ها", trendScore, 20, "$aligned از $denom")
+
+                  val rsi = res.rsiStr.toDoubleOrNull()
+                  var rsiScore = 0
+                  var rsiDetail = res.rsiStr
+                  if (rsi != null) {
+                      if (isBuy) {
+                          when {
+                              rsi < 30 -> { rsiScore = 10; rsiDetail = "${res.rsiStr} اشباع فروش" }
+                              rsi in 40.0..65.0 -> { rsiScore = 8; rsiDetail = res.rsiStr }
+                          }
+                      } else {
+                          when {
+                              rsi > 70 -> { rsiScore = 10; rsiDetail = "${res.rsiStr} اشباع خرید" }
+                              rsi in 35.0..60.0 -> { rsiScore = 8; rsiDetail = res.rsiStr }
+                          }
+                      }
+                  }
+                  add("RSI", rsiScore, 10, rsiDetail)
+
+                  val macdOk = if (isBuy) res.macdBiasStr.contains("Bullish")
+                      else res.macdBiasStr.contains("Bearish")
+                  add("MACD Bias", if (macdOk) 10 else 0, 10,
+                      res.macdBiasStr.replace(Regex("[^A-Za-z ]"), "").trim())
+
+                  val stochOk = if (isBuy) res.stochBiasStr.contains("Up")
+                      else res.stochBiasStr.contains("Down")
+                  add("Stochastic", if (stochOk) 6 else 0, 6, res.stochBiasStr)
+
+                  val adx = res.adxVal
+                  val adxScore = when {
+                      adx.isFinite() && adx > 25.0 -> 8
+                      adx.isFinite() && adx >= 20.0 -> 4
+                      else -> 0
+                  }
+                  add("ADX(14)", adxScore, 8, if (adx.isFinite()) Formats.num(adx) else "—")
+
+                  val diOk = if (isBuy) {
+                      res.plusDi.isFinite() && res.minusDi.isFinite() && res.plusDi > res.minusDi
+                  } else {
+                      res.plusDi.isFinite() && res.minusDi.isFinite() && res.minusDi > res.plusDi
+                  }
+                  add("+DI / -DI", if (diOk) 6 else 0, 6,
+                      "+${Formats.num(res.plusDi)} / -${Formats.num(res.minusDi)}")
+
+                  val vwapOk = if (isBuy) res.vwapVsPrice.contains("Above")
+                      else res.vwapVsPrice.contains("Below")
+                  add("VWAP vs Price", if (vwapOk) 5 else 0, 5,
+                      res.vwapVsPrice.replace(Regex("[^A-Za-z]"), "").trim())
+
+                  val volOk = res.volumeStr.contains("Above Avg")
+                  add("حجم", if (volOk) 5 else 0, 5, res.volumeStr)
+
+                  add("فشردگی بولینگر", if (res.bbSqueeze) 4 else 0, 4,
+                      if (res.bbSqueeze) "Squeeze" else "No")
+
+                  val divOk = res.divergences.any { it.bullish == isBuy }
+                  add("واگرایی RSI", if (divOk) 6 else 0, 6,
+                      res.divergences.joinToString(", ") { it.label }.ifBlank { "—" })
+
+                  val slopeOk = res.linregSlope.isFinite() && res.linregR2.isFinite() &&
+                      ((isBuy && res.linregSlope > 0) || (!isBuy && res.linregSlope < 0)) &&
+                      res.linregR2 > 0.5
+                  add("رگرسیون خطی", if (slopeOk) 5 else 0, 5,
+                      "Slope ${Formats.price(res.linregSlope, 4)} · R² ${Formats.num(res.linregR2)}")
+
+                  val bt = res.backtest
+                  val btScore = if (bt.totalTrades >= 3) {
+                      val wr = (bt.winRatePct / 100.0).coerceIn(0.0, 1.0) * 5.0
+                      val pf = (min(bt.profitFactor, 3.0) / 3.0).coerceIn(0.0, 1.0) * 5.0
+                      (wr + pf).roundToInt()
+                  } else 0
+                  add("بک‌تست UT Bot", btScore, 10,
+                      "Win ${Formats.pct(bt.winRatePct)} · PF ${Formats.num(bt.profitFactor)} · T ${bt.totalTrades}")
+
+                  val atrMid = res.atrStateStr.contains("Mid")
+                  val atrHigh = res.atrStateStr.contains("High")
+                  val atrScore = if (atrMid) 4 else 0
+                  factors.add(ConfidenceFactor("نوسان ATR", atrMid, atrScore, 4, res.atrStateStr))
+                  total += atrScore
+                  maxTotal += 4
+                  if (atrHigh) total -= 4
+
+                  val percent = if (maxTotal > 0)
+                      ((total.toDouble() / maxTotal) * 100).roundToInt().coerceIn(0, 100)
+                  else 0
+                  return ConfidenceResult(percent, gradeOf(percent), factors)
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/IndicatorEngine.kt
+          package com.alisadeghi.tradingpro
+
+          import kotlin.math.abs
+          import kotlin.math.min
+          import kotlin.math.pow
+          import kotlin.math.sqrt
+
+          data class IndicatorResult(
+              val position: Int,
+              val rsiStr: String,
+              val macdBiasStr: String,
+              val stochBiasStr: String,
+              val adxVal: Double,
+              val plusDi: Double,
+              val minusDi: Double,
+              val vwapVsPrice: String,
+              val volumeStr: String,
+              val bbSqueeze: Boolean,
+              val divergences: List<DivergenceEvent>,
+              val linregSlope: Double,
+              val linregR2: Double,
+              val backtest: BacktestResult,
+              val atrStateStr: String,
+              val lastPrice: Double,
+              val atrValue: Double,
+              val trendStr: String,
+              val utStop: Double,
+              val utPosition: Int,
+              val utStops: List<Double>,
+              val utSignals: List<Pair<Int, String>>,
+              val ema20Series: List<Double>,
+              val ema50Series: List<Double>,
+              val vwapSeries: List<Double>,
+              val regressionSeries: List<Double>,
+              val volumeProfile: VolumeProfileData,
+              val riskPlan: RiskPlan?
+          )
+
+          data class Signal(
+              val symbol: String, val timeframe: String, val side: String,
+              val price: Double, val time: Long,
+              val confidence: Int, val grade: String,
+              val atr: Double, val factors: List<ConfidenceFactor>
+          )
+
+          object IndicatorEngine {
+
+              fun compute(candles: List<MarketCandle>): IndicatorResult {
+                  val settings = Prefs.indicator
+                  if (candles.size < 30) {
+                      return emptyResult(candles.lastOrNull()?.close ?: Double.NaN)
+                  }
+                  val closes = candles.map { it.close }
+                  val highs = candles.map { it.high }
+                  val lows = candles.map { it.low }
+                  val volumes = candles.map { it.volume }
+                  val n = candles.size
+                  val lastPrice = closes.last()
+
+                  val rsi = calcRsi(closes, settings.rsiPeriod)
+                  val rsiStr = if (rsi.isFinite()) String.format(java.util.Locale.US, "%.2f", rsi) else "—"
+
+                  val macd = calcMacd(closes)
+                  val macdBiasStr = when {
+                      !macd.isFinite() -> "Neutral"
+                      macd > 0 -> "Bullish"
+                      else -> "Bearish"
+                  }
+
+                  val stoch = calcStochastic(highs, lows, closes, 14)
+                  val stochBiasStr = when {
+                      !stoch.isFinite() -> "Neutral"
+                      stoch > 80 -> "Overbought Down"
+                      stoch < 20 -> "Oversold Up"
+                      stoch > 50 -> "Up"
+                      else -> "Down"
+                  }
+
+                  val (adx, pdi, mdi) = calcAdx(highs, lows, closes, settings.adxPeriod)
+                  val vwapSeries = calcVwapSeries(candles, min(n, settings.vwapWindow))
+                  val vwap = vwapSeries.lastOrNull()?.takeIf { it.isFinite() } ?: lastPrice
+                  val vwapVsPrice = if (lastPrice > vwap) "Above" else "Below"
+
+                  val avgVol = volumes.takeLast(min(n, 20)).average()
+                  val lastVol = volumes.last()
+                  val volumeStr = if (avgVol > 0 && lastVol > avgVol * 1.2) "Above Avg" else "Normal"
+
+                  val (bbU, bbL, bbM) = calcBollinger(closes, settings.bbPeriod, settings.bbMult)
+                  val atr = calcAtr(highs, lows, closes, 14)
+                  val bbWidth = if (bbM > 0) (bbU - bbL) / bbM else Double.NaN
+                  val bbSqueeze = bbWidth.isFinite() && atr.isFinite() && lastPrice > 0 &&
+                      bbWidth < (atr / lastPrice) * 1.5
+
+                  val divergences = calcDivergences(closes, rsi)
+                  val (slope, r2) = linearRegression(closes.takeLast(min(n, 50)))
+                  val regressionSeries = calcRegressionSeries(closes, slope)
+
+                  val atrPct = if (lastPrice > 0 && atr.isFinite()) atr / lastPrice else Double.NaN
+                  val atrStateStr = when {
+                      !atrPct.isFinite() -> "Low"
+                      atrPct > 0.025 -> "High"
+                      atrPct > 0.008 -> "Mid"
+                      else -> "Low"
+                  }
+
+                  val ema20Series = calcEmaSeries(closes, settings.emaFast)
+                  val ema50Series = calcEmaSeries(closes, settings.emaSlow)
+                  val ema20 = ema20Series.lastOrNull() ?: Double.NaN
+                  val ema50 = ema50Series.lastOrNull() ?: Double.NaN
+                  val position = when {
+                      ema20.isFinite() && ema50.isFinite() && ema20 > ema50 && lastPrice > vwap -> 1
+                      ema20.isFinite() && ema50.isFinite() && ema20 < ema50 && lastPrice < vwap -> -1
+                      else -> 0
+                  }
+                  val trendStr = when (position) {
+                      1 -> "BULL"
+                      -1 -> "BEAR"
+                      else -> "FLAT"
+                  }
+
+                  val ut = computeUtBot(highs, lows, closes, settings.utKey, settings.utAtrPeriod, settings.utAtrMult)
+                  val backtest = utBotBacktest(candles, ut.signals)
+                  val vp = computeVolumeProfile(candles.takeLast(min(n, 60)))
+                  val riskPlan = buildRiskPlan(
+                      side = if (ut.position >= 0) "BUY" else "SELL",
+                      entry = lastPrice,
+                      stop = if (ut.stop.isFinite()) ut.stop else lastPrice - (atr * 1.5),
+                      atr = atr,
+                      isBuy = ut.position >= 0
+                  )
+
+                  return IndicatorResult(
+                      position, rsiStr, macdBiasStr, stochBiasStr,
+                      adx, pdi, mdi, vwapVsPrice, volumeStr, bbSqueeze,
+                      divergences, slope, r2, backtest, atrStateStr,
+                      lastPrice, atr, trendStr,
+                      ut.stop, ut.position, ut.stops, ut.signals,
+                      ema20Series, ema50Series, vwapSeries, regressionSeries, vp, riskPlan
+                  )
+              }
+
+              fun generateSignal(
+                  symbol: String, timeframe: String,
+                  candles: List<MarketCandle>, trendMap: Map<String, String>
+              ): Signal? {
+                  val res = compute(candles)
+                  if (!res.lastPrice.isFinite() || res.lastPrice == 0.0) return null
+                  val buyConf = ConfidenceEngine.evaluate(res, "BUY", timeframe, trendMap, res.trendStr)
+                  val sellConf = ConfidenceEngine.evaluate(res, "SELL", timeframe, trendMap, res.trendStr)
+                  val best = if (buyConf.percent >= sellConf.percent)
+                      Pair("BUY", buyConf) else Pair("SELL", sellConf)
+                  if (best.second.percent < Prefs.minConfidence) return null
+                  return Signal(
+                      symbol, timeframe, best.first,
+                      res.lastPrice, candles.last().time,
+                      best.second.percent, best.second.grade,
+                      res.atrValue, best.second.factors
+                  )
+              }
+
+              data class UtBotOutput(
+                  val stop: Double,
+                  val position: Int,
+                  val stops: List<Double>,
+                  val signals: List<Pair<Int, String>>
+              )
+
+              private fun computeUtBot(
+                  highs: List<Double>, lows: List<Double>, closes: List<Double>,
+                  key: Double, period: Int, mult: Double
+              ): UtBotOutput {
+                  val n = closes.size
+                  if (n < period + 2) return UtBotOutput(Double.NaN, 0, emptyList(), emptyList())
+                  val stops = MutableList(n) { Double.NaN }
+                  val signals = mutableListOf<Pair<Int, String>>()
+                  var prevStop = Double.NaN
+                  var pos = 0
+                  val factor = key * mult
+                  for (i in 0 until n) {
+                      val atr = calcAtrAt(highs, lows, closes, i, period)
+                      if (!atr.isFinite()) continue
+                      val c = closes[i]
+                      val prevC = if (i > 0) closes[i - 1] else c
+                      val nLoss = factor * atr
+                      val stop = when {
+                          !prevStop.isFinite() -> c - nLoss
+                          c > prevStop && prevC > prevStop -> maxOf(prevStop, c - nLoss)
+                          c < prevStop && prevC < prevStop -> minOf(prevStop, c + nLoss)
+                          c > prevStop -> c - nLoss
+                          else -> c + nLoss
+                      }
+                      stops[i] = stop
+                      if (i > 0 && prevStop.isFinite()) {
+                          if (prevC <= prevStop && c > stop) {
+                              pos = 1
+                              signals.add(i to "BUY")
+                          } else if (prevC >= prevStop && c < stop) {
+                              pos = -1
+                              signals.add(i to "SELL")
+                          }
+                      }
+                      prevStop = stop
+                  }
+                  return UtBotOutput(stops.lastOrNull() ?: Double.NaN, pos, stops, signals)
+              }
+
+              private fun calcAtrAt(
+                  highs: List<Double>, lows: List<Double>, closes: List<Double>,
+                  index: Int, period: Int
+              ): Double {
+                  if (index < period) return Double.NaN
+                  var sum = 0.0
+                  for (i in index - period + 1..index) {
+                      sum += maxOf(
+                          highs[i] - lows[i],
+                          abs(highs[i] - closes[i - 1]),
+                          abs(lows[i] - closes[i - 1])
+                      )
+                  }
+                  return sum / period
+              }
+
+              private fun utBotBacktest(
+                  candles: List<MarketCandle>,
+                  signals: List<Pair<Int, String>>
+              ): BacktestResult {
+                  if (signals.isEmpty()) return BacktestResult(0, 0, 0, 0.0, 0.0, 0.0)
+                  var wins = 0
+                  var losses = 0
+                  var grossWin = 0.0
+                  var grossLoss = 0.0
+                  var netR = 0.0
+                  var entryPrice = Double.NaN
+                  var entrySide = ""
+                  for ((idx, side) in signals) {
+                      if (entrySide.isNotEmpty()) {
+                          val exitPrice = candles[idx].close
+                          val diff = if (entrySide == "BUY") exitPrice - entryPrice else entryPrice - exitPrice
+                          if (diff > 0) { wins++; grossWin += diff; netR += 1.0 }
+                          else if (diff < 0) { losses++; grossLoss += -diff; netR -= 1.0 }
+                      }
+                      entryPrice = candles[idx].close
+                      entrySide = side
+                  }
+                  if (entrySide.isNotEmpty()) {
+                      val lastClose = candles.last().close
+                      val diff = if (entrySide == "BUY") lastClose - entryPrice else entryPrice - lastClose
+                      if (diff > 0) { wins++; grossWin += diff; netR += 1.0 }
+                      else if (diff < 0) { losses++; grossLoss += -diff; netR -= 1.0 }
+                  }
+                  val total = wins + losses
+                  val winRate = if (total > 0) (wins.toDouble() / total) * 100 else 0.0
+                  val pf = when {
+                      grossLoss > 0 -> grossWin / grossLoss
+                      grossWin > 0 -> 99.0
+                      else -> 0.0
+                  }
+                  return BacktestResult(total, wins, losses, winRate, pf, netR)
+              }
+
+              private fun computeVolumeProfile(candles: List<MarketCandle>): VolumeProfileData {
+                  if (candles.isEmpty()) return VolumeProfileData(Double.NaN, Double.NaN, Double.NaN, emptyList())
+                  val minP = candles.minOf { it.low }
+                  val maxP = candles.maxOf { it.high }
+                  if (maxP <= minP) return VolumeProfileData(minP, maxP, minP, emptyList())
+                  val bins = 24
+                  val step = (maxP - minP) / bins
+                  val vols = DoubleArray(bins)
+                  for (c in candles) {
+                      val idx = (((c.close - minP) / step).toInt()).coerceIn(0, bins - 1)
+                      vols[idx] += c.volume.coerceAtLeast(1.0)
+                  }
+                  val pocIdx = vols.indices.maxByOrNull { vols[it] } ?: 0
+                  val poc = minP + (pocIdx + 0.5) * step
+                  val totalVol = vols.sum()
+                  var acc = 0.0
+                  var vahIdx = pocIdx
+                  var valIdx = pocIdx
+                  var top = pocIdx
+                  var bot = pocIdx
+                  while (acc < totalVol * 0.7 && (top < bins - 1 || bot > 0)) {
+                      val nextTop = if (top < bins - 1) vols[top + 1] else -1.0
+                      val nextBot = if (bot > 0) vols[bot - 1] else -1.0
+                      if (nextTop >= nextBot && nextTop >= 0) {
+                          top++; acc += vols[top]; vahIdx = top
+                      } else if (nextBot >= 0) {
+                          bot--; acc += vols[bot]; valIdx = bot
+                      } else break
+                  }
+                  val vah = minP + (vahIdx + 1) * step
+                  val valLow = minP + valIdx * step
+                  val buckets = vols.indices.map { i -> Pair(minP + i * step, vols[i]) }
+                  return VolumeProfileData(poc, vah, valLow, buckets)
+              }
+
+              private fun buildRiskPlan(
+                  side: String, entry: Double, stop: Double, atr: Double, isBuy: Boolean
+              ): RiskPlan? {
+                  if (!entry.isFinite() || entry <= 0.0) return null
+                  val riskPerUnit = abs(entry - if (stop.isFinite()) stop else entry - atr * 1.5)
+                      .takeIf { it > 0.0 } ?: (atr * 1.5).takeIf { it > 0.0 } ?: (entry * 0.02)
+                  val sl = if (isBuy) entry - riskPerUnit else entry + riskPerUnit
+                  val tp1 = if (isBuy) entry + riskPerUnit else entry - riskPerUnit
+                  val tp2 = if (isBuy) entry + riskPerUnit * 2 else entry - riskPerUnit * 2
+                  val tp3 = if (isBuy) entry + riskPerUnit * 3 else entry - riskPerUnit * 3
+                  val riskAmount = Prefs.accountBalance * (Prefs.riskPercent / 100.0)
+                  val units = if (riskPerUnit > 0) riskAmount / riskPerUnit else 0.0
+                  return RiskPlan(side, entry, sl, tp1, tp2, tp3, 1.0, units, units * entry)
+              }
+
+              private fun emptyResult(price: Double) = IndicatorResult(
+                  0, "—", "Neutral", "Neutral",
+                  Double.NaN, Double.NaN, Double.NaN,
+                  "—", "Normal", false, emptyList(),
+                  Double.NaN, Double.NaN,
+                  BacktestResult(0, 0, 0, 0.0, 0.0, 0.0),
+                  "Low", price, Double.NaN, "FLAT",
+                  Double.NaN, 0, emptyList(), emptyList(),
+                  emptyList(), emptyList(), emptyList(), emptyList(),
+                  VolumeProfileData(Double.NaN, Double.NaN, Double.NaN, emptyList()), null
+              )
+
+              private fun calcEmaSeries(values: List<Double>, period: Int): List<Double> {
+                  if (values.isEmpty()) return emptyList()
+                  val out = MutableList(values.size) { Double.NaN }
+                  if (values.size < period || period <= 0) return out
+                  val k = 2.0 / (period + 1)
+                  var e = values.take(period).average()
+                  out[period - 1] = e
+                  for (i in period until values.size) {
+                      e = values[i] * k + e * (1 - k)
+                      out[i] = e
+                  }
+                  return out
+              }
+
+              private fun calcRegressionSeries(closes: List<Double>, slope: Double): List<Double> {
+                  if (closes.size < 3 || !slope.isFinite()) return emptyList()
+                  val n = closes.size
+                  val xs = (0 until n).map { it.toDouble() }
+                  val xMean = xs.average()
+                  val yMean = closes.average()
+                  val intercept = yMean - slope * xMean
+                  return xs.map { x -> intercept + slope * x }
+              }
+
+              private fun ema(values: List<Double>, period: Int): Double {
+                  if (values.size < period || period <= 0) return Double.NaN
+                  val k = 2.0 / (period + 1)
+                  var e = values.take(period).average()
+                  for (i in period until values.size) e = values[i] * k + e * (1 - k)
+                  return e
+              }
+
+              private fun calcRsi(closes: List<Double>, period: Int = 14): Double {
+                  if (closes.size < period + 1) return Double.NaN
+                  var gains = 0.0
+                  var losses = 0.0
+                  for (i in closes.size - period until closes.size) {
+                      val diff = closes[i] - closes[i - 1]
+                      if (diff > 0) gains += diff else losses += -diff
+                  }
+                  val avgGain = gains / period
+                  val avgLoss = losses / period
+                  if (avgLoss == 0.0) return if (avgGain > 0) 100.0 else 50.0
+                  val rs = avgGain / avgLoss
+                  return 100.0 - (100.0 / (1.0 + rs))
+              }
+
+              private fun calcMacd(closes: List<Double>): Double {
+                  if (closes.size < 26) return Double.NaN
+                  val e12 = ema(closes, 12)
+                  val e26 = ema(closes, 26)
+                  return if (e12.isFinite() && e26.isFinite()) e12 - e26 else Double.NaN
+              }
+
+              private fun calcStochastic(
+                  highs: List<Double>, lows: List<Double>, closes: List<Double>, period: Int = 14
+              ): Double {
+                  if (closes.size < period) return Double.NaN
+                  val hh = highs.takeLast(period).maxOrNull() ?: return Double.NaN
+                  val ll = lows.takeLast(period).minOrNull() ?: return Double.NaN
+                  if (hh == ll) return 50.0
+                  return ((closes.last() - ll) / (hh - ll)) * 100.0
+              }
+
+              private fun calcAtr(
+                  highs: List<Double>, lows: List<Double>, closes: List<Double>, period: Int = 14
+              ): Double {
+                  if (closes.size < period + 1) return Double.NaN
+                  val trs = mutableListOf<Double>()
+                  for (i in 1 until closes.size) {
+                      trs.add(maxOf(
+                          highs[i] - lows[i],
+                          abs(highs[i] - closes[i - 1]),
+                          abs(lows[i] - closes[i - 1])
+                      ))
+                  }
+                  return trs.takeLast(period).average()
+              }
+
+              private fun calcAdx(
+                  highs: List<Double>, lows: List<Double>, closes: List<Double>, period: Int = 14
+              ): Triple<Double, Double, Double> {
+                  if (closes.size < period + 2) return Triple(Double.NaN, Double.NaN, Double.NaN)
+                  val trs = mutableListOf<Double>()
+                  val plusDMs = mutableListOf<Double>()
+                  val minusDMs = mutableListOf<Double>()
+                  for (i in 1 until closes.size) {
+                      val upMove = highs[i] - highs[i - 1]
+                      val downMove = lows[i - 1] - lows[i]
+                      plusDMs.add(if (upMove > downMove && upMove > 0) upMove else 0.0)
+                      minusDMs.add(if (downMove > upMove && downMove > 0) downMove else 0.0)
+                      trs.add(maxOf(
+                          highs[i] - lows[i],
+                          abs(highs[i] - closes[i - 1]),
+                          abs(lows[i] - closes[i - 1])
+                      ))
+                  }
+                  val atr = trs.takeLast(period).average()
+                  if (atr == 0.0) return Triple(0.0, 0.0, 0.0)
+                  val pdi = (plusDMs.takeLast(period).average() / atr) * 100
+                  val mdi = (minusDMs.takeLast(period).average() / atr) * 100
+                  val sum = pdi + mdi
+                  val dx = if (sum > 0) abs(pdi - mdi) / sum * 100 else 0.0
+                  return Triple(dx, pdi, mdi)
+              }
+
+              private fun calcVwapSeries(candles: List<MarketCandle>, window: Int): List<Double> {
+                  val out = MutableList(candles.size) { Double.NaN }
+                  for (i in candles.indices) {
+                      val start = maxOf(0, i - window + 1)
+                      var pv = 0.0
+                      var v = 0.0
+                      for (j in start..i) {
+                          val c = candles[j]
+                          val typical = (c.high + c.low + c.close) / 3.0
+                          val vol = c.volume.coerceAtLeast(1.0)
+                          pv += typical * vol
+                          v += vol
+                      }
+                      out[i] = if (v > 0) pv / v else candles[i].close
+                  }
+                  return out
+              }
+
+              private fun calcBollinger(
+                  closes: List<Double>, period: Int = 20, mult: Double = 2.0
+              ): Triple<Double, Double, Double> {
+                  if (closes.size < period) return Triple(Double.NaN, Double.NaN, Double.NaN)
+                  val slice = closes.takeLast(period)
+                  val mean = slice.average()
+                  val variance = slice.map { (it - mean).pow(2) }.average()
+                  val std = sqrt(variance)
+                  return Triple(mean + mult * std, mean - mult * std, mean)
+              }
+
+              private fun calcDivergences(closes: List<Double>, currentRsi: Double): List<DivergenceEvent> {
+                  if (closes.size < 40 || !currentRsi.isFinite()) return emptyList()
+                  val lookback = min(20, closes.size - 1)
+                  val oldPrice = closes[closes.size - 1 - lookback]
+                  val oldRsi = calcRsi(closes.take(closes.size - lookback), 14)
+                  if (!oldRsi.isFinite()) return emptyList()
+                  val lastPrice = closes.last()
+                  val out = mutableListOf<DivergenceEvent>()
+                  if (lastPrice < oldPrice && currentRsi > oldRsi && currentRsi < 40) {
+                      out.add(DivergenceEvent(closes.size - 1, true, "Bullish"))
+                  }
+                  if (lastPrice > oldPrice && currentRsi < oldRsi && currentRsi > 60) {
+                      out.add(DivergenceEvent(closes.size - 1, false, "Bearish"))
+                  }
+                  return out
+              }
+
+              private fun linearRegression(values: List<Double>): Pair<Double, Double> {
+                  if (values.size < 3) return Pair(Double.NaN, Double.NaN)
+                  val xs = (0 until values.size).map { it.toDouble() }
+                  val xMean = xs.average()
+                  val yMean = values.average()
+                  var ssxy = 0.0
+                  var ssxx = 0.0
+                  var ssyy = 0.0
+                  for (i in values.indices) {
+                      val dx = xs[i] - xMean
+                      val dy = values[i] - yMean
+                      ssxy += dx * dy
+                      ssxx += dx * dx
+                      ssyy += dy * dy
+                  }
+                  if (ssxx == 0.0) return Pair(Double.NaN, Double.NaN)
+                  val slope = ssxy / ssxx
+                  val r2 = if (ssyy > 0) (ssxy * ssxy) / (ssxx * ssyy) else 0.0
+                  return Pair(slope, r2)
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/AlertService.kt
+          package com.alisadeghi.tradingpro
+
+          import android.app.Notification
+          import android.app.Service
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.os.Build
+          import android.os.IBinder
+          import androidx.core.app.NotificationCompat
+          import kotlinx.coroutines.CoroutineScope
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.Job
+          import kotlinx.coroutines.SupervisorJob
+          import kotlinx.coroutines.cancel
+          import kotlinx.coroutines.delay
+          import kotlinx.coroutines.isActive
+          import kotlinx.coroutines.launch
+          import kotlinx.coroutines.withContext
+
+          class AlertService : Service() {
+              private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+              private var job: Job? = null
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  if (intent?.action == ACTION_STOP) {
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+                  Prefs.init(applicationContext)
+                  startForegroundSafely()
+                  if (job?.isActive == true) return START_STICKY
+
+                  job = scope.launch {
+                      while (isActive && Prefs.serviceEnabled) {
+                          runCatching { scanOnce() }
+                          delay(Prefs.pollSeconds * 1000L)
+                      }
+                      stopSelf()
+                  }
+                  return START_STICKY
+              }
+
+              private fun startForegroundSafely() {
+                  SignalNotifications.ensureChannels(this)
+                  val notif: Notification = NotificationCompat.Builder(this, "signals")
+                      .setSmallIcon(android.R.drawable.ic_dialog_info)
+                      .setContentTitle("TradingPro")
+                      .setContentText("در حال اسکن بازار...")
+                      .setOngoing(true)
+                      .build()
+                  if (Build.VERSION.SDK_INT >= 29) {
+                      startForeground(FG_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                  } else {
+                      startForeground(FG_ID, notif)
+                  }
+              }
+
+              private suspend fun scanOnce() {
+                  val watch = Prefs.watchlist
+                  val tf = Prefs.scanTimeframe
+                  if (watch.isEmpty()) return
+
+                  for (sym in watch) {
+                      if (!Prefs.isSymbolAlertEnabled(sym)) continue
+                      val allowed = Prefs.symbolTimeframes(sym)
+                      if (!allowed.contains(tf)) continue
+
+                      val candles = runCatching { MarketRepository.ohlc(sym, tf) }.getOrDefault(emptyList())
+                      if (candles.size < 30) continue
+
+                      val trendMap = mutableMapOf<String, String>()
+                      trendMap[tf] = IndicatorEngine.compute(candles).trendStr
+
+                      val signal = IndicatorEngine.generateSignal(sym, tf, candles, trendMap) ?: continue
+                      val key = "${sym}_${tf}_${signal.side}_${candles.last().time}"
+                      if (!Prefs.claim(key)) continue
+
+                      SignalNotifications.notifySignal(
+                          this, sym, tf, signal.side, signal.price, 2,
+                          signal.confidence, signal.grade
+                      )
+
+                      if (Prefs.telegramToken.isNotBlank() && Prefs.telegramChat.isNotBlank()) {
+                          val text = buildString {
+                              append(if (signal.side == "BUY") "🟢 سیگنال خرید" else "🔴 سیگنال فروش")
+                              append(" ").append(sym).append("\n")
+                              append("تایم‌فریم: ").append(tf).append("\n")
+                              append("قیمت: ").append(Formats.price(signal.price, 2)).append("\n")
+                              append("اطمینان: ").append(signal.confidence).append("% (").append(signal.grade).append(")")
+                          }
+                          withContext(Dispatchers.IO) {
+                              SignalNotifications.sendTelegram(Prefs.telegramToken, Prefs.telegramChat, text)
+                          }
+                      }
+                  }
+              }
+
+              override fun onDestroy() {
+                  job?.cancel()
+                  scope.cancel()
+                  super.onDestroy()
+              }
+
+              companion object {
+                  private const val FG_ID = 1001
+                  private const val ACTION_STOP = "com.alisadeghi.tradingpro.ACTION_STOP"
+
+                  fun start(ctx: Context) {
+                      Prefs.init(ctx.applicationContext)
+                      val i = Intent(ctx, AlertService::class.java)
+                      if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i)
+                      else ctx.startService(i)
+                  }
+
+                  fun stop(ctx: Context) {
+                      Prefs.serviceEnabled = false
+                      val i = Intent(ctx, AlertService::class.java).apply { action = ACTION_STOP }
+                      ctx.startService(i)
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/alisadeghi/tradingpro/MainActivity.kt
+          package com.alisadeghi.tradingpro
+
+          import android.Manifest
+          import android.graphics.Paint
+          import android.os.Build
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.rememberLauncherForActivityResult
+          import androidx.activity.compose.setContent
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.gestures.detectDragGestures
+          import androidx.compose.foundation.gestures.detectTapGestures
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.LazyRow
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.geometry.Size
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.Path
+          import androidx.compose.ui.graphics.PathEffect
+          import androidx.compose.ui.graphics.drawscope.Stroke
+          import androidx.compose.ui.graphics.nativeCanvas
+          import androidx.compose.ui.input.pointer.pointerInput
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import kotlinx.coroutines.launch
+          import kotlin.math.max
+          import kotlin.math.min
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  Prefs.init(applicationContext)
+                  SignalNotifications.ensureChannels(applicationContext)
+                  setContent {
+                      MaterialTheme(colorScheme = darkColorScheme(
+                          background = Bg, surface = Panel, primary = Green,
+                          onBackground = White, onSurface = White
+                      )) { AppRoot() }
+                  }
+              }
+          }
+
+          @Composable
+          fun AppRoot() {
+              var tab by remember { mutableStateOf(0) }
+              val permLauncher = rememberLauncherForActivityResult(
+                  ActivityResultContracts.RequestPermission()
+              ) { }
+              LaunchedEffect(Unit) {
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                  }
+              }
+
+              Scaffold(
+                  containerColor = Bg,
+                  bottomBar = {
+                      NavigationBar(containerColor = Panel) {
+                          NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
+                              icon = { Text("📈") }, label = { Text("نمودار", fontSize = 11.sp) })
+                          NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
+                              icon = { Text("📋") }, label = { Text("نمادها", fontSize = 11.sp) })
+                          NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
+                              icon = { Text("🔔") }, label = { Text("سیگنال‌ها", fontSize = 11.sp) })
+                          NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
+                              icon = { Text("⚙") }, label = { Text("تنظیمات", fontSize = 11.sp) })
+                      }
+                  }
+              ) { padding ->
+                  Box(Modifier.padding(padding).fillMaxSize()) {
+                      when (tab) {
+                          0 -> ChartScreen(onOpenSymbols = { tab = 1 })
+                          1 -> SymbolsScreen(onSelectSymbol = { sym ->
+                              Prefs.lastSymbol = sym
+                              tab = 0
+                          })
+                          2 -> SignalsScreen()
+                          3 -> SettingsScreen()
+                      }
+                  }
+              }
+          }
+
+          /**
+           * نمودار Pine Exact + Hide Main Chart
+           * رنگ‌ها و لایه‌ها دقیقاً مطابق Theme.kt و مدل‌های PDF اصلی:
+           * - کادر: Panel (#131A24) و خطوط شبکه: #223147 / Muted (#7C8AA0)
+           * - کندل صعودی/نزولی: Green (#2EE59D) / Red (#FF5C5C)
+           * - Hide Main Chart: مخفی‌کردن کندل‌ها و نمایش فقط لایه‌های Pine
+           * - لایه‌ها: EMA20 (Cyan)، EMA50 (Blue)، VWAP (Violet)، UT Stop (Orange/Green/Red)،
+           *   Regression (Blue/Amber)، POC/VAH/VAL + Volume Buckets، Divergences، سیگنال‌های BUY/SELL، RiskPlan
+           */
+          @Composable
+          fun CandleChart(
+              candles: List<MarketCandle>,
+              indicator: IndicatorResult?,
+              digits: Int = 2,
+              modifier: Modifier = Modifier
+          ) {
+              if (candles.isEmpty()) {
+                  Box(
+                      modifier.fillMaxWidth().height(280.dp)
+                          .background(Panel, RoundedCornerShape(8.dp))
+                          .border(1.dp, GridColor, RoundedCornerShape(8.dp)),
+                      contentAlignment = Alignment.Center
+                  ) {
+                      Text("داده‌ای برای نمایش نمودار نیست", color = Muted)
+                  }
+                  return
+              }
+
+              val settings = Prefs.indicator
+              val visibleCount = settings.chartVisibleCount.coerceIn(20, 300)
+              val visible = remember(candles, visibleCount) { candles.takeLast(visibleCount) }
+              val offsetStart = (candles.size - visible.size).coerceAtLeast(0)
+              var selectedIndex by remember(visible) { mutableStateOf<Int?>(null) }
+
+              Column(modifier.fillMaxWidth()) {
+                  Row(
+                      Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                      horizontalArrangement = Arrangement.spacedBy(10.dp)
+                  ) {
+                      if (settings.showEma20) Text("EMA${settings.emaFast}", color = Cyan, fontSize = 10.sp)
+                      if (settings.showEma50) Text("EMA${settings.emaSlow}", color = Blue, fontSize = 10.sp)
+                      if (settings.showVwap) Text("VWAP", color = Violet, fontSize = 10.sp)
+                      if (settings.showUtStop) Text("UT Stop", color = Orange, fontSize = 10.sp)
+                      if (settings.showRegression) Text("Reg", color = Blue, fontSize = 10.sp)
+                      if (settings.hideMainChart) Text("Hide Main Chart ON", color = Amber, fontSize = 10.sp)
+                  }
+                  Spacer(Modifier.height(4.dp))
+                  Canvas(
+                      modifier = Modifier
+                          .fillMaxWidth()
+                          .height(300.dp)
+                          .background(Panel, RoundedCornerShape(8.dp))
+                          .border(1.dp, GridColor, RoundedCornerShape(8.dp))
+                          .pointerInput(visible) {
+                              detectTapGestures { pos ->
+                                  val w = size.width.toFloat()
+                                  val idx = ((pos.x / w) * visible.size).toInt().coerceIn(0, visible.size - 1)
+                                  selectedIndex = if (selectedIndex == idx) null else idx
+                              }
+                          }
+                          .pointerInput(visible) {
+                              detectDragGestures { change, _ ->
+                                  val w = size.width.toFloat()
+                                  val idx = ((change.position.x / w) * visible.size).toInt().coerceIn(0, visible.size - 1)
+                                  selectedIndex = idx
+                              }
+                          }
+                  ) {
+                      val w = size.width
+                      val h = size.height
+                      val padRight = 56.dp.toPx()
+                      val padLeft = 4.dp.toPx()
+                      val chartH = if (settings.hideMainChart) h * 0.94f else h * 0.78f
+                      val volTop = chartH + h * 0.03f
+                      val volH = h * 0.17f
+                      val plotW = (w - padLeft - padRight).coerceAtLeast(1f)
+
+                      val highs = visible.map { it.high }
+                      val lows = visible.map { it.low }
+                      val overlays = mutableListOf<Double>()
+                      indicator?.let { ind ->
+                          if (settings.showUtStop) {
+                              ind.utStops.drop(offsetStart).take(visible.size).forEach {
+                                  if (it.isFinite()) overlays.add(it)
+                              }
+                          }
+                          if (settings.showVolumeProfile) {
+                              if (ind.volumeProfile.poc.isFinite()) overlays.add(ind.volumeProfile.poc)
+                              if (ind.volumeProfile.vah.isFinite()) overlays.add(ind.volumeProfile.vah)
+                              if (ind.volumeProfile.valLow.isFinite()) overlays.add(ind.volumeProfile.valLow)
+                          }
+                          ind.riskPlan?.let { rp ->
+                              if (settings.showRiskLevels) {
+                                  if (rp.stopLoss.isFinite()) overlays.add(rp.stopLoss)
+                                  if (rp.tp3.isFinite()) overlays.add(rp.tp3)
+                              }
+                          }
+                      }
+
+                      val maxP = (highs.maxOrNull() ?: 0.0).coerceAtLeast(overlays.maxOrNull() ?: 0.0)
+                      val minP = (lows.minOrNull() ?: 0.0).coerceAtMost(overlays.minOrNull() ?: 0.0)
+                      val rawRange = (maxP - minP).takeIf { it > 0.0 } ?: 1.0
+                      val padRange = rawRange * 0.06
+                      val topP = maxP + padRange
+                      val botP = minP - padRange
+                      val span = (topP - botP).takeIf { it > 0.0 } ?: 1.0
+
+                      fun yOf(p: Double): Float = ((topP - p) / span).toFloat() * chartH
+
+                      // Grid lines (#223147) و قیمت‌ها (Muted #7C8AA0)
+                      val gridPaint = Paint().apply {
+                          color = android.graphics.Color.parseColor("#7C8AA0")
+                          textSize = 10.sp.toPx()
+                      }
+                      val gridLevels = 5
+                      for (i in 0..gridLevels) {
+                          val gy = chartH * i / gridLevels.toFloat()
+                          drawLine(GridColor, Offset(padLeft, gy), Offset(w - padRight, gy), strokeWidth = 1f)
+                          val priceVal = topP - span * (i.toDouble() / gridLevels)
+                          drawContext.canvas.nativeCanvas.drawText(
+                              Formats.price(priceVal, digits),
+                              w - padRight + 4.dp.toPx(),
+                              gy + 4.dp.toPx(),
+                              gridPaint
+                          )
+                      }
+
+                      // اگر Hide Main Chart فعال نیست: حجم و کندل‌ها
+                      val step = plotW / visible.size
+                      val cw = (step * 0.65f).coerceAtLeast(2f)
+
+                      if (!settings.hideMainChart) {
+                          val maxVol = visible.maxOfOrNull { it.volume }?.takeIf { it > 0.0 } ?: 1.0
+                          for (i in visible.indices) {
+                              val c = visible[i]
+                              val x = padLeft + step * i + step / 2f
+                              val vh = (c.volume / maxVol).toFloat() * volH
+                              val vc = if (c.close >= c.open) Green.copy(alpha = 0.35f) else Red.copy(alpha = 0.35f)
+                              drawRect(vc, Offset(x - cw / 2f, volTop + volH - vh), Size(cw, vh))
+                          }
+
+                          for (i in visible.indices) {
+                              val c = visible[i]
+                              val x = padLeft + step * i + step / 2f
+                              val yO = yOf(c.open)
+                              val yC = yOf(c.close)
+                              val yH = yOf(c.high)
+                              val yL = yOf(c.low)
+                              val color = if (c.close >= c.open) Green else Red
+                              drawLine(color, Offset(x, yH), Offset(x, yL), strokeWidth = 1.2.dp.toPx())
+                              val top = min(yO, yC)
+                              val bottom = max(yO, yC)
+                              drawRect(color, Offset(x - cw / 2f, top), Size(cw, (bottom - top).coerceAtLeast(1.5f)))
+                          }
+                      } else {
+                          // حالت Pine Exact · Hide Main Chart
+                          drawContext.canvas.nativeCanvas.drawText(
+                              "Pine Exact · Hide Main Chart",
+                              padLeft + 8.dp.toPx(),
+                              18.dp.toPx(),
+                              Paint().apply {
+                                  color = android.graphics.Color.parseColor("#FFC857")
+                                  textSize = 11.sp.toPx()
+                              }
+                          )
+                      }
+
+                      // تابع رسم سری خطوط
+                      fun drawSeries(series: List<Double>?, color: Color, strokeW: Float = 1.6f, dashed: Boolean = false) {
+                          if (series == null || series.isEmpty()) return
+                          val sub = series.drop(offsetStart).take(visible.size)
+                          val path = Path()
+                          var started = false
+                          for (i in sub.indices) {
+                              val v = sub[i]
+                              if (!v.isFinite()) continue
+                              val x = padLeft + step * i + step / 2f
+                              val y = yOf(v)
+                              if (!started) {
+                                  path.moveTo(x, y); started = true
+                              } else {
+                                  path.lineTo(x, y)
+                              }
+                          }
+                          if (started) {
+                              drawPath(
+                                  path = path,
+                                  color = color,
+                                  style = Stroke(
+                                      width = strokeW,
+                                      pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f) else null
+                                  )
+                              )
+                          }
+                      }
+
+                      indicator?.let { ind ->
+                          if (settings.showEma20) drawSeries(ind.ema20Series, Cyan)
+                          if (settings.showEma50) drawSeries(ind.ema50Series, Blue)
+                          if (settings.showVwap) drawSeries(ind.vwapSeries, Violet)
+                          if (settings.showUtStop) drawSeries(ind.utStops, Orange, 1.6f)
+                          if (settings.showRegression) {
+                              val regColor = if (ind.linregR2 > 0.5) Blue else Amber
+                              drawSeries(ind.regressionSeries, regColor, 1.3f, dashed = true)
+                          }
+
+                          // Volume Profile: POC / VAH / VAL + هیستوگرام سمت راست
+                          if (settings.showVolumeProfile) {
+                              val vp = ind.volumeProfile
+                              if (vp.poc.isFinite()) {
+                                  val y = yOf(vp.poc)
+                                  drawLine(Amber, Offset(padLeft, y), Offset(w - padRight, y), strokeWidth = 1.6f,
+                                      pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f))
+                              }
+                              if (vp.vah.isFinite()) {
+                                  val y = yOf(vp.vah)
+                                  drawLine(Cyan.copy(alpha = 0.8f), Offset(padLeft, y), Offset(w - padRight, y), strokeWidth = 1f,
+                                      pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f), 0f))
+                              }
+                              if (vp.valLow.isFinite()) {
+                                  val y = yOf(vp.valLow)
+                                  drawLine(Blue.copy(alpha = 0.8f), Offset(padLeft, y), Offset(w - padRight, y), strokeWidth = 1f,
+                                      pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f), 0f))
+                              }
+                              val maxBucket = vp.buckets.maxOfOrNull { it.second }?.takeIf { it > 0.0 } ?: 1.0
+                              for ((price, vol) in vp.buckets) {
+                                  if (!price.isFinite()) continue
+                                  val y = yOf(price + (vp.vah - vp.valLow).coerceAtLeast(1e-9) / 24.0 / 2.0)
+                                  val bw = (vol / maxBucket).toFloat() * 38.dp.toPx()
+                                  drawRect(
+                                      Blue.copy(alpha = 0.18f),
+                                      Offset(w - padRight - bw, y - 2.dp.toPx()),
+                                      Size(bw, 4.dp.toPx())
+                                  )
+                              }
+                          }
+
+                          // RiskPlan خطوط SL و TP1..TP3
+                          if (settings.showRiskLevels) {
+                              ind.riskPlan?.let { rp ->
+                                  fun drawLevel(price: Double, color: Color) {
+                                      if (!price.isFinite()) return
+                                      val y = yOf(price)
+                                      drawLine(color.copy(alpha = 0.7f), Offset(padLeft, y), Offset(w - padRight, y), strokeWidth = 1f,
+                                          pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f))
+                                  }
+                                  drawLevel(rp.entry, White)
+                                  drawLevel(rp.stopLoss, Red)
+                                  drawLevel(rp.tp1, Green)
+                                  drawLevel(rp.tp2, Green.copy(alpha = 0.8f))
+                                  drawLevel(rp.tp3, Amber)
+                              }
+                          }
+
+                          // سیگنال‌های BUY/SELL روی چارت
+                          if (settings.showSignals) {
+                              for ((idx, side) in ind.utSignals) {
+                                  val visIdx = idx - offsetStart
+                                  if (visIdx !in visible.indices) continue
+                                  val c = visible[visIdx]
+                                  val x = padLeft + step * visIdx + step / 2f
+                                  if (side == "BUY") {
+                                      val y = yOf(c.low) + 8.dp.toPx()
+                                      drawCircle(Green, 4.5.dp.toPx(), Offset(x, y))
+                                      drawContext.canvas.nativeCanvas.drawText(
+                                          "▲ BUY",
+                                          x - 12.dp.toPx(),
+                                          y + 12.dp.toPx(),
+                                          Paint().apply {
+                                              color = android.graphics.Color.parseColor("#2EE59D")
+                                              textSize = 8.5.sp.toPx()
+                                              isFakeBoldText = true
+                                          }
+                                      )
+                                  } else {
+                                      val y = yOf(c.high) - 8.dp.toPx()
+                                      drawCircle(Red, 4.5.dp.toPx(), Offset(x, y))
+                                      drawContext.canvas.nativeCanvas.drawText(
+                                          "▼ SELL",
+                                          x - 14.dp.toPx(),
+                                          y - 6.dp.toPx(),
+                                          Paint().apply {
+                                              color = android.graphics.Color.parseColor("#FF5C5C")
+                                              textSize = 8.5.sp.toPx()
+                                              isFakeBoldText = true
+                                          }
+                                      )
+                                  }
+                              }
+                          }
+
+                          // واگرایی‌ها (DivergenceEvent)
+                          for (d in ind.divergences) {
+                              val visIdx = d.index - offsetStart
+                              if (visIdx !in visible.indices) continue
+                              val c = visible[visIdx]
+                              val x = padLeft + step * visIdx + step / 2f
+                              val y = if (d.bullish) yOf(c.low) + 16.dp.toPx() else yOf(c.high) - 16.dp.toPx()
+                              val col = if (d.bullish) Green else Red
+                              drawCircle(col.copy(alpha = 0.85f), 3.dp.toPx(), Offset(x, y))
+                              drawContext.canvas.nativeCanvas.drawText(
+                                  "DIV ${d.label}",
+                                  x - 18.dp.toPx(),
+                                  y + (if (d.bullish) 10.dp.toPx() else -4.dp.toPx()),
+                                  Paint().apply {
+                                      color = if (d.bullish) android.graphics.Color.parseColor("#2EE59D")
+                                              else android.graphics.Color.parseColor("#FF5C5C")
+                                      textSize = 8.sp.toPx()
+                                  }
+                              )
+                          }
+
+                          // نشان BB Squeeze
+                          if (ind.bbSqueeze) {
+                              drawContext.canvas.nativeCanvas.drawText(
+                                  "BB SQUEEZE",
+                                  padLeft + 8.dp.toPx(),
+                                  34.dp.toPx(),
+                                  Paint().apply {
+                                      color = android.graphics.Color.parseColor("#FFC857")
+                                      textSize = 10.sp.toPx()
+                                      isFakeBoldText = true
+                                  }
+                              )
+                          }
+                      }
+
+                      // کراس‌هیر
+                      selectedIndex?.let { sel ->
+                          if (sel in visible.indices) {
+                              val c = visible[sel]
+                              val x = padLeft + step * sel + step / 2f
+                              drawLine(White.copy(alpha = 0.45f), Offset(x, 0f), Offset(x, chartH), strokeWidth = 1f)
+                              drawLine(
+                                  White.copy(alpha = 0.45f),
+                                  Offset(padLeft, yOf(c.close)),
+                                  Offset(w - padRight, yOf(c.close)),
+                                  strokeWidth = 1f
+                              )
+                          }
+                      }
+                  }
+                  selectedIndex?.let { sel ->
+                      if (sel in visible.indices) {
+                          val c = visible[sel]
+                          Text(
+                              "O:${Formats.price(c.open, digits)} H:${Formats.price(c.high, digits)} " +
+                              "L:${Formats.price(c.low, digits)} C:${Formats.price(c.close, digits)} V:${Formats.num(c.volume)}",
+                              color = White, fontSize = 11.sp, modifier = Modifier.padding(4.dp)
+                          )
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun ChartScreen(onOpenSymbols: () -> Unit) {
+              val scope = rememberCoroutineScope()
+              var symbol by remember { mutableStateOf(Prefs.lastSymbol) }
+              var tf by remember { mutableStateOf(Prefs.lastTf) }
+              var candles by remember { mutableStateOf(listOf<MarketCandle>()) }
+              var signal by remember { mutableStateOf<Signal?>(null) }
+              var indicator by remember { mutableStateOf<IndicatorResult?>(null) }
+              var loading by remember { mutableStateOf(false) }
+              var error by remember { mutableStateOf<String?>(null) }
+              var liveCandle by remember { mutableStateOf<MarketCandle?>(null) }
+              var ws by remember { mutableStateOf<NobitexWebSocket?>(null) }
+              var hideMainChart by remember { mutableStateOf(Prefs.indicator.hideMainChart) }
+
+              fun load() {
+                  loading = true; error = null
+                  scope.launch {
+                      try {
+                          val data = MarketRepository.ohlc(symbol, tf)
+                          if (data.isEmpty()) {
+                              error = "داده‌ای دریافت نشد"
+                              candles = emptyList(); indicator = null; signal = null
+                          } else {
+                              candles = data
+                              indicator = IndicatorEngine.compute(data)
+                              val trends = mutableMapOf<String, String>()
+                              for (t in listOf("1m", "5m", "15m", "30m", "1h", "4h", "1d")) {
+                                  val c = runCatching { MarketRepository.ohlc(symbol, t, 100) }
+                                      .getOrDefault(emptyList())
+                                  if (c.size >= 30) trends[t] = IndicatorEngine.compute(c).trendStr
+                              }
+                              signal = IndicatorEngine.generateSignal(symbol, tf, data, trends)
+                          }
+                      } catch (e: Exception) {
+                          error = e.message ?: "خطای نامشخص"
+                          candles = emptyList(); indicator = null; signal = null
+                      } finally { loading = false }
+                  }
+              }
+
+              LaunchedEffect(symbol, tf, Prefs.dataSource) {
+                  if (Prefs.dataSource == DataSource.NOBITEX &&
+                      (symbol == "XAUUSD" || symbol == "EURUSD" || symbol == "GBPUSD")) {
+                      symbol = "BTCIRT"
+                      Prefs.lastSymbol = symbol
+                  }
+                  load()
+              }
+
+              DisposableEffect(symbol, tf, Prefs.dataSource) {
+                  ws = MarketRepository.subscribeCandles(symbol, tf) { candle -> liveCandle = candle }
+                  onDispose { ws?.disconnect(); ws = null; liveCandle = null }
+              }
+
+              Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState())) {
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                      OutlinedTextField(
+                          value = symbol,
+                          onValueChange = { symbol = it.uppercase(); Prefs.lastSymbol = symbol },
+                          label = { Text("نماد") }, modifier = Modifier.weight(1f), singleLine = true
+                      )
+                      Spacer(Modifier.width(8.dp))
+                      OutlinedTextField(
+                          value = tf,
+                          onValueChange = { tf = it; Prefs.lastTf = it },
+                          label = { Text("TF") }, modifier = Modifier.width(90.dp), singleLine = true
+                      )
+                  }
+                  Spacer(Modifier.height(4.dp))
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                      Text("منبع داده: ${Prefs.dataSource.fa}", color = Muted, fontSize = 12.sp)
+                      Spacer(Modifier.weight(1f))
+                      TextButton(onClick = onOpenSymbols) {
+                          Text("انتخاب از نمادها", color = Cyan, fontSize = 12.sp)
+                      }
+                  }
+                  if (Prefs.dataSource == DataSource.NOBITEX) {
+                      LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                          items(listOf("BTCIRT", "ETHIRT", "BTCUSDT", "ETHUSDT", "XRPIRT", "DOGEIRT", "SOLUSDT")) { s ->
+                              FilterChip(
+                                  selected = symbol == s,
+                                  onClick = {
+                                      symbol = s
+                                      Prefs.lastSymbol = s
+                                  },
+                                  label = { Text(s, fontSize = 11.sp) }
+                              )
+                          }
+                      }
+                  }
+                  Spacer(Modifier.height(6.dp))
+                  Row(
+                      Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      verticalAlignment = Alignment.CenterVertically
+                  ) {
+                      Button(onClick = { load() }, modifier = Modifier.weight(1f), enabled = !loading) {
+                          Text(if (loading) "در حال بارگذاری..." else "به‌روزرسانی")
+                      }
+                      FilterChip(
+                          selected = hideMainChart,
+                          onClick = {
+                              hideMainChart = !hideMainChart
+                              Prefs.indicator = Prefs.indicator.copy(hideMainChart = hideMainChart)
+                          },
+                          label = { Text("Hide Main Chart", fontSize = 11.sp) }
+                      )
+                  }
+
+                  if (error != null) {
+                      Spacer(Modifier.height(8.dp))
+                      Text("خطا: $error", color = Red)
+                      if (Prefs.dataSource == DataSource.NOBITEX) {
+                          Button(onClick = onOpenSymbols, modifier = Modifier.padding(top = 4.dp)) {
+                              Text("رفتن به لیست نمادهای نوبیتکس")
+                          }
+                      }
+                  }
+
+                  if (candles.isNotEmpty() && candles.size < 30) {
+                      Spacer(Modifier.height(6.dp))
+                      Text(
+                          "توجه: داده تاریخی کافی برای این نماد موجود نیست (${candles.size} کندل). فقط آخرین قیمت نمایش داده می‌شود.",
+                          color = Amber, fontSize = 11.sp
+                      )
+                  }
+
+                  Spacer(Modifier.height(8.dp))
+                  val digits = if (symbol.endsWith("IRT")) 0 else 2
+                  CandleChart(candles = candles, indicator = indicator, digits = digits)
+
+                  liveCandle?.let { c ->
+                      Spacer(Modifier.height(6.dp))
+                      Text(
+                          "لحظه‌ای: O ${Formats.price(c.open, digits)} H ${Formats.price(c.high, digits)} " +
+                          "L ${Formats.price(c.low, digits)} C ${Formats.price(c.close, digits)}",
+                          color = Cyan, fontSize = 11.sp
+                      )
+                  }
+
+                  indicator?.let { res ->
+                      Spacer(Modifier.height(10.dp))
+                      Card(colors = CardDefaults.cardColors(containerColor = Panel2)) {
+                          Column(Modifier.padding(12.dp)) {
+                              Text("قیمت: ${Formats.price(res.lastPrice, digits)}",
+                                  color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                              Text("روند: ${res.trendStr} | UT Bot: ${if (res.utPosition == 1) "LONG" else if (res.utPosition == -1) "SHORT" else "FLAT"}",
+                                  color = when (res.utPosition) {
+                                      1 -> Green; -1 -> Red; else -> Muted
+                                  })
+                              Text("UT Stop: ${Formats.price(res.utStop, 4)}", color = Orange, fontSize = 13.sp)
+                              Text("RSI: ${res.rsiStr} | MACD: ${res.macdBiasStr} | Stoch: ${res.stochBiasStr}",
+                                  color = White, fontSize = 12.sp)
+                              Text(
+                                  "ADX: ${Formats.num(res.adxVal)} (+DI ${Formats.num(res.plusDi)} / -DI ${Formats.num(res.minusDi)})",
+                                  color = White, fontSize = 12.sp)
+                              Text("VWAP: ${res.vwapVsPrice} | Volume: ${res.volumeStr} | ATR: ${Formats.num(res.atrValue)} (${res.atrStateStr})",
+                                  color = White, fontSize = 12.sp)
+                              Text("BB Squeeze: ${if (res.bbSqueeze) "Yes" else "No"} | Regression: slope=${Formats.price(res.linregSlope, 4)}, R²=${Formats.num(res.linregR2)}",
+                                  color = White, fontSize = 12.sp)
+                              Text(
+                                  "Backtest UT Bot: ${res.backtest.wins}W/${res.backtest.losses}L " +
+                                  "(${Formats.pct(res.backtest.winRatePct)}) PF=${Formats.num(res.backtest.profitFactor)} · T=${res.backtest.totalTrades}",
+                                  color = White, fontSize = 12.sp)
+                              Text(
+                                  "Volume Profile: POC=${Formats.price(res.volumeProfile.poc, digits)} " +
+                                  "VAH=${Formats.price(res.volumeProfile.vah, digits)} VAL=${Formats.price(res.volumeProfile.valLow, digits)}",
+                                  color = Muted, fontSize = 11.sp)
+                          }
+                      }
+
+                      res.riskPlan?.let { plan ->
+                          Spacer(Modifier.height(8.dp))
+                          Card(colors = CardDefaults.cardColors(containerColor = Panel3)) {
+                              Column(Modifier.padding(10.dp)) {
+                                  Text("پلن ریسک (${plan.side})", color = Amber, fontWeight = FontWeight.Bold)
+                                  Text("ورود: ${Formats.price(plan.entry, digits)} | حد ضرر: ${Formats.price(plan.stopLoss, digits)}",
+                                      color = White, fontSize = 12.sp)
+                                  Text("TP1: ${Formats.price(plan.tp1, digits)} | TP2: ${Formats.price(plan.tp2, digits)} | TP3: ${Formats.price(plan.tp3, digits)}",
+                                      color = White, fontSize = 12.sp)
+                                  Text("حجم: ${Formats.num(plan.positionUnits, 4)} | ارزش: ${Formats.num(plan.positionNotional)}",
+                                      color = Muted, fontSize = 11.sp)
+                              }
+                          }
+                      }
+                  }
+
+                  signal?.let { sig ->
+                      Spacer(Modifier.height(10.dp))
+                      Card(colors = CardDefaults.cardColors(
+                          containerColor = if (sig.side == "BUY") GreenDark else Panel2)) {
+                          Column(Modifier.padding(12.dp)) {
+                              Text(
+                                  if (sig.side == "BUY") "سیگنال خرید ▲" else "سیگنال فروش ▼",
+                                  color = if (sig.side == "BUY") Green else Red,
+                                  fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                              Text("قیمت: ${Formats.price(sig.price, digits)}", color = White)
+                              Text("اطمینان: ${sig.confidence}% (${sig.grade})", color = Amber)
+                              Spacer(Modifier.height(6.dp))
+                              Text("عوامل:", color = Muted, fontSize = 12.sp)
+                              sig.factors.forEach { f ->
+                                  Text(
+                                      "${if (f.passed) "✅" else "❌"} ${f.name}: ${f.score}/${f.maxScore} — ${f.detail}",
+                                      color = if (f.passed) Green else Muted, fontSize = 11.sp)
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun SymbolsScreen(onSelectSymbol: (String) -> Unit) {
+              val ctx = LocalContext.current
+              val scope = rememberCoroutineScope()
+              var symbols by remember { mutableStateOf(listOf<SymbolInfo>()) }
+              var loading by remember { mutableStateOf(false) }
+              var filter by remember { mutableStateOf("") }
+              var msg by remember { mutableStateOf<String?>(null) }
+
+              fun load() {
+                  loading = true; msg = null
+                  scope.launch {
+                      symbols = runCatching { SymbolRepository.getAll(ctx) }.getOrDefault(emptyList())
+                      loading = false
+                      if (symbols.isEmpty()) msg = "لیست نمادها دریافت نشد (اتصال اینترنت را بررسی کنید)"
+                  }
+              }
+              LaunchedEffect(Prefs.dataSource) { load() }
+
+              Column(Modifier.fillMaxSize().padding(12.dp)) {
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                      Text("منبع: ${Prefs.dataSource.fa}", color = Muted, fontSize = 12.sp)
+                      Spacer(Modifier.weight(1f))
+                      TextButton(onClick = { SymbolRepository.invalidate(); load() }) {
+                          Text("بازخوانی", color = Green)
+                      }
+                  }
+                  OutlinedTextField(
+                      value = filter,
+                      onValueChange = { filter = it },
+                      label = { Text("جستجوی نماد (مثلاً BTC یا USDT)") },
+                      modifier = Modifier.fillMaxWidth(),
+                      singleLine = true
+                  )
+                  Spacer(Modifier.height(6.dp))
+                  if (Prefs.dataSource == DataSource.NOBITEX) {
+                      LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                          val groups = listOf(
+                              "" to "همه",
+                              "IRT" to "تومانی (IRT)",
+                              "USDT" to "تتری (USDT)",
+                              "BTC" to "به BTC"
+                          )
+                          items(groups) { (key, label) ->
+                              FilterChip(
+                                  selected = filter == key,
+                                  onClick = { filter = key },
+                                  label = { Text(label, fontSize = 11.sp) }
+                              )
+                          }
+                      }
+                  }
+                  Spacer(Modifier.height(6.dp))
+                  if (loading) {
+                      Text("در حال دریافت لیست کامل نمادها از نوبیتکس...", color = Muted)
+                  } else {
+                      Text("تعداد نمادها: ${symbols.size}", color = Cyan, fontSize = 12.sp)
+                      msg?.let { Text(it, color = Red, fontSize = 12.sp) }
+                      Spacer(Modifier.height(4.dp))
+                      val filtered = if (filter.isBlank()) symbols else symbols.filter {
+                          it.name.contains(filter, true) ||
+                          it.description.contains(filter, true)
+                      }
+                      LazyColumn {
+                          items(filtered.take(1000)) { s ->
+                              Row(
+                                  Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                  verticalAlignment = Alignment.CenterVertically
+                              ) {
+                                  Column(
+                                      Modifier.weight(1f).pointerInput(s.name) {
+                                          detectTapGestures { onSelectSymbol(s.name) }
+                                      }
+                                  ) {
+                                      Text(s.name, color = White, fontWeight = FontWeight.Bold)
+                                      Text("${s.description} · ${s.type} · ${s.exchange}",
+                                          color = Muted, fontSize = 11.sp)
+                                  }
+                                  TextButton(onClick = { onSelectSymbol(s.name) }) {
+                                      Text("نمودار", color = Cyan, fontSize = 11.sp)
+                                  }
+                                  IconButton(onClick = {
+                                      if (Prefs.isWatched(s.name)) Prefs.removeWatch(s.name)
+                                      else Prefs.addWatch(s.name)
+                                  }) {
+                                      Text(if (Prefs.isWatched(s.name)) "⭐" else "☆", fontSize = 18.sp)
+                                  }
+                              }
+                              HorizontalDivider(color = Panel3)
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun SignalsScreen() {
+              val scope = rememberCoroutineScope()
+              var signals by remember { mutableStateOf(listOf<Signal>()) }
+              var loading by remember { mutableStateOf(false) }
+
+              fun load() {
+                  loading = true
+                  scope.launch {
+                      val watch = Prefs.watchlist
+                      val tf = Prefs.scanTimeframe
+                      val out = mutableListOf<Signal>()
+                      for (sym in watch) {
+                          val c = runCatching { MarketRepository.ohlc(sym, tf) }
+                              .getOrDefault(emptyList())
+                          if (c.size >= 30) {
+                              val s = IndicatorEngine.generateSignal(sym, tf, c, emptyMap())
+                              if (s != null) out.add(s)
+                          }
+                      }
+                      signals = out.sortedByDescending { it.confidence }
+                      loading = false
+                  }
+              }
+              LaunchedEffect(Unit) { load() }
+
+              Column(Modifier.fillMaxSize().padding(12.dp)) {
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                      Text("سیگنال‌ها (${signals.size})", color = White,
+                          fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                      Spacer(Modifier.weight(1f))
+                      TextButton(onClick = { load() }, enabled = !loading) {
+                          Text(if (loading) "..." else "اسکن", color = Green)
+                      }
+                  }
+                  Spacer(Modifier.height(8.dp))
+                  when {
+                      loading -> Text("در حال اسکن...", color = Muted)
+                      signals.isEmpty() -> Text(
+                          "سیگنالی یافت نشد. آستانه اطمینان را در تنظیمات کم کنید یا نمادهای معتبر نوبیتکس را به لیست علاقه‌مندی اضافه کنید.",
+                          color = Muted, fontSize = 12.sp)
+                      else -> LazyColumn {
+                          items(signals) { sig ->
+                              Card(colors = CardDefaults.cardColors(containerColor = Panel2),
+                                  modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                  Column(Modifier.padding(10.dp)) {
+                                      Row(verticalAlignment = Alignment.CenterVertically) {
+                                          Text(
+                                              if (sig.side == "BUY") "▲ ${sig.symbol}" else "▼ ${sig.symbol}",
+                                              color = if (sig.side == "BUY") Green else Red,
+                                              fontWeight = FontWeight.Bold)
+                                          Spacer(Modifier.weight(1f))
+                                          Text("${sig.timeframe} · ${sig.confidence}% (${sig.grade})",
+                                              color = Amber, fontSize = 12.sp)
+                                      }
+                                      Spacer(Modifier.height(4.dp))
+                                      Text("قیمت: ${Formats.price(sig.price, 2)}",
+                                          color = White, fontSize = 12.sp)
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun SettingsScreen() {
+              val ctx = LocalContext.current
+              val scope = rememberCoroutineScope()
+              var dataSource by remember { mutableStateOf(Prefs.dataSource) }
+              var telegramToken by remember { mutableStateOf(Prefs.telegramToken) }
+              var telegramChat by remember { mutableStateOf(Prefs.telegramChat) }
+              var nbxQuote by remember { mutableStateOf(Prefs.nobitexDefaultQuote) }
+              var nbxApiKey by remember { mutableStateOf(Prefs.nobitexApiKey) }
+              var nbxPrivKey by remember { mutableStateOf(Prefs.nobitexPrivateKey) }
+              var minConf by remember { mutableStateOf(Prefs.minConfidence.toString()) }
+              var pollSec by remember { mutableStateOf(Prefs.pollSeconds.toString()) }
+              var scanTf by remember { mutableStateOf(Prefs.scanTimeframe) }
+              var serviceOn by remember { mutableStateOf(Prefs.serviceEnabled) }
+              var accBal by remember { mutableStateOf(Prefs.accountBalance.toString()) }
+              var riskPct by remember { mutableStateOf(Prefs.riskPercent.toString()) }
+              var indSettings by remember { mutableStateOf(Prefs.indicator) }
+              var msg by remember { mutableStateOf<String?>(null) }
+
+              fun saveIndicator(updated: IndicatorSettings) {
+                  indSettings = updated
+                  Prefs.indicator = updated
+              }
+
+              Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState())) {
+                  Text("تنظیمات", color = White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                  Spacer(Modifier.height(10.dp))
+
+                  Card(colors = CardDefaults.cardColors(containerColor = Panel2)) {
+                      Column(Modifier.padding(10.dp)) {
+                          Text("منبع داده", color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                          Spacer(Modifier.height(4.dp))
+                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              DataSource.values().forEach { src ->
+                                  FilterChip(
+                                      selected = dataSource == src,
+                                      onClick = {
+                                          dataSource = src
+                                          Prefs.dataSource = src
+                                          SymbolRepository.invalidate()
+                                          if (src == DataSource.NOBITEX &&
+                                              (Prefs.lastSymbol == "XAUUSD" || Prefs.lastSymbol == "EURUSD" || Prefs.lastSymbol == "GBPUSD")) {
+                                              Prefs.lastSymbol = "BTCIRT"
+                                          }
+                                      },
+                                      label = { Text(src.fa) }
+                                  )
+                              }
+                          }
+                      }
+                  }
+
+                  Spacer(Modifier.height(8.dp))
+                  if (dataSource == DataSource.NOBITEX) {
+                      Card(colors = CardDefaults.cardColors(containerColor = Panel2)) {
+                          Column(Modifier.padding(10.dp)) {
+                              Text("اتصال API نوبیتکس", color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                              Spacer(Modifier.height(4.dp))
+                              OutlinedTextField(
+                                  value = nbxQuote,
+                                  onValueChange = { nbxQuote = it.uppercase(); Prefs.nobitexDefaultQuote = nbxQuote },
+                                  label = { Text("ارز مقصد پیش‌فرض (IRT / USDT)") },
+                                  modifier = Modifier.fillMaxWidth(), singleLine = true)
+                              Spacer(Modifier.height(4.dp))
+                              OutlinedTextField(
+                                  value = nbxApiKey,
+                                  onValueChange = { nbxApiKey = it; Prefs.nobitexApiKey = nbxApiKey },
+                                  label = { Text("API Key (برای معاملات)") },
+                                  modifier = Modifier.fillMaxWidth(), singleLine = true)
+                              Spacer(Modifier.height(4.dp))
+                              OutlinedTextField(
+                                  value = nbxPrivKey,
+                                  onValueChange = { nbxPrivKey = it; Prefs.nobitexPrivateKey = nbxPrivKey },
+                                  label = { Text("Private Key Ed25519") },
+                                  modifier = Modifier.fillMaxWidth(), singleLine = true)
+                              Spacer(Modifier.height(6.dp))
+                              Button(onClick = {
+                                  scope.launch {
+                                      SymbolRepository.invalidate()
+                                      val list = runCatching { SymbolRepository.getAll(ctx) }.getOrDefault(emptyList())
+                                      msg = if (list.isNotEmpty())
+                                          "✅ ${list.size} نماد از نوبیتکس دریافت شد"
+                                      else
+                                          "❌ دریافت نمادهای نوبیتکس ناموفق بود"
+                                  }
+                              }) { Text("تست اتصال و دریافت تمام نمادهای نوبیتکس") }
+                          }
+                      }
+                  }
+
+                  Spacer(Modifier.height(8.dp))
+                  Card(colors = CardDefaults.cardColors(containerColor = Panel2)) {
+                      Column(Modifier.padding(10.dp)) {
+                          Text("اندیکاتور UT Bot و نمودار (Pine Exact)", color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                          Spacer(Modifier.height(4.dp))
+                          ToggleRow("Hide Main Chart (مخفی‌کردن کندل‌ها)", indSettings.hideMainChart) {
+                              saveIndicator(indSettings.copy(hideMainChart = it))
+                          }
+                          ToggleRow("نمایش EMA20", indSettings.showEma20) {
+                              saveIndicator(indSettings.copy(showEma20 = it))
+                          }
+                          ToggleRow("نمایش EMA50", indSettings.showEma50) {
+                              saveIndicator(indSettings.copy(showEma50 = it))
+                          }
+                          ToggleRow("نمایش VWAP", indSettings.showVwap) {
+                              saveIndicator(indSettings.copy(showVwap = it))
+                          }
+                          ToggleRow("نمایش خط UT Bot Stop", indSettings.showUtStop) {
+                              saveIndicator(indSettings.copy(showUtStop = it))
+                          }
+                          ToggleRow("نمایش سیگنال‌های BUY/SELL", indSettings.showSignals) {
+                              saveIndicator(indSettings.copy(showSignals = it))
+                          }
+                          ToggleRow("نمایش Volume Profile (POC/VAH/VAL)", indSettings.showVolumeProfile) {
+                              saveIndicator(indSettings.copy(showVolumeProfile = it))
+                          }
+                          ToggleRow("نمایش رگرسیون خطی", indSettings.showRegression) {
+                              saveIndicator(indSettings.copy(showRegression = it))
+                          }
+                          ToggleRow("نمایش خطوط RiskPlan (SL/TP)", indSettings.showRiskLevels) {
+                              saveIndicator(indSettings.copy(showRiskLevels = it))
+                          }
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(
+                              value = indSettings.utKey.toString(),
+                              onValueChange = { v -> v.toDoubleOrNull()?.let { saveIndicator(indSettings.copy(utKey = it)) } },
+                              label = { Text("UT Bot Key Value (پیش‌فرض 1.0)") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(
+                              value = indSettings.utAtrPeriod.toString(),
+                              onValueChange = { v -> v.toIntOrNull()?.let { saveIndicator(indSettings.copy(utAtrPeriod = it)) } },
+                              label = { Text("UT Bot ATR Period (پیش‌فرض 10)") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(
+                              value = indSettings.utAtrMult.toString(),
+                              onValueChange = { v -> v.toDoubleOrNull()?.let { saveIndicator(indSettings.copy(utAtrMult = it)) } },
+                              label = { Text("UT Bot ATR Multiplier (پیش‌فرض 2.0)") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(
+                              value = indSettings.chartVisibleCount.toString(),
+                              onValueChange = { v -> v.toIntOrNull()?.let { saveIndicator(indSettings.copy(chartVisibleCount = it.coerceIn(20, 300))) } },
+                              label = { Text("تعداد کندل نمودار (20 تا 300)") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                      }
+                  }
+
+                  Spacer(Modifier.height(8.dp))
+                  Card(colors = CardDefaults.cardColors(containerColor = Panel2)) {
+                      Column(Modifier.padding(10.dp)) {
+                          Text("مدیریت ریسک و سیگنال", color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                          OutlinedTextField(
+                              value = accBal,
+                              onValueChange = { accBal = it; it.toDoubleOrNull()?.let { v -> Prefs.accountBalance = v } },
+                              label = { Text("موجودی حساب") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(
+                              value = riskPct,
+                              onValueChange = { riskPct = it; it.toDoubleOrNull()?.let { v -> Prefs.riskPercent = v } },
+                              label = { Text("درصد ریسک هر معامله (%)") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(
+                              value = minConf,
+                              onValueChange = { minConf = it; it.toIntOrNull()?.let { v -> Prefs.minConfidence = v } },
+                              label = { Text("حداقل اطمینان سیگنال (%)") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(
+                              value = pollSec,
+                              onValueChange = { pollSec = it; it.toIntOrNull()?.let { v -> Prefs.pollSeconds = v } },
+                              label = { Text("فاصله اسکن پس‌زمینه (ثانیه)") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(
+                              value = scanTf,
+                              onValueChange = { scanTf = it; Prefs.scanTimeframe = it },
+                              label = { Text("تایم‌فریم اسکن (1m,5m,15m,1h,4h,1d)") },
+                              modifier = Modifier.fillMaxWidth(), singleLine = true)
+                      }
+                  }
+
+                  Spacer(Modifier.height(8.dp))
+                  Card(colors = CardDefaults.cardColors(containerColor = Panel2)) {
+                      Column(Modifier.padding(10.dp)) {
+                          Text("ربات تلگرام", color = Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                          OutlinedTextField(value = telegramToken,
+                              onValueChange = { telegramToken = it; Prefs.telegramToken = telegramToken },
+                              label = { Text("Bot Token") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(4.dp))
+                          OutlinedTextField(value = telegramChat,
+                              onValueChange = { telegramChat = it; Prefs.telegramChat = telegramChat },
+                              label = { Text("Chat ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                          Spacer(Modifier.height(6.dp))
+                          Button(onClick = {
+                              scope.launch {
+                                  val ok = SignalNotifications.sendTelegram(telegramToken, telegramChat, "✅ تست اتصال TradingPro")
+                                  msg = if (ok) "✅ تلگرام وصل شد" else "❌ خطا در اتصال تلگرام"
+                              }
+                          }) { Text("تست تلگرام") }
+                      }
+                  }
+
+                  Spacer(Modifier.height(8.dp))
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                      Switch(checked = serviceOn, onCheckedChange = {
+                          serviceOn = it
+                          Prefs.serviceEnabled = it
+                          if (it) AlertService.start(ctx) else AlertService.stop(ctx)
+                      })
+                      Spacer(Modifier.width(8.dp))
+                      Text("سرویس پس‌زمینه اسکن خودکار", color = White)
+                  }
+                  Spacer(Modifier.height(8.dp))
+                  msg?.let { Text(it, color = if (it.startsWith("✅")) Green else Red) }
+              }
+          }
+
+          @Composable
+          fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+              Row(
+                  Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                  verticalAlignment = Alignment.CenterVertically
+              ) {
+                  Text(label, color = White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                  Switch(checked = checked, onCheckedChange = onChange)
+              }
+          }
+          EOF
+
+          echo "✅ Project generated successfully"
+          ls -la app/src/main/java/com/alisadeghi/tradingpro/
+
+      - name: Build with Gradle
+        run: |
+          gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TradingPro-debug
+          path: app/build/outputs/apk/debug/*.apk
